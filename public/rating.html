@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Reyting — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap narrow" style="max-width:760px">
+    <div class="row between" style="margin-bottom:14px">
+      <div><div class="eyebrow">Bellashuv reytingi</div><h2 style="margin:4px 0 0">🏆 Reyting</h2></div>
+      <a class="btn primary" href="/challenge">⚔ Bellashish</a>
+    </div>
+    <p class="muted small" style="margin-top:0">Reyting Elo tizimida hisoblanadi: hamma 1200 dan boshlaydi. Kuchliroq raqibni yengsangiz ko‘proq ball olasiz, kuchsizroqqa yutqazsangiz ko‘proq yo‘qotasiz.</p>
+    <div id="me"></div>
+    <div id="list" class="lb"><div class="muted">Yuklanmoqda…</div></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('rating');
+    (async () => {
+      const [list, u] = await Promise.all([api('/api/rating'), loadUser()]);
+      const me = u && u.id;
+      const row = (r) => `<div class="lb-row ${r.id === me ? 'me' : ''}">
+          <span class="pos p${r.rank}">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span>
+          ${avatar(r)}
+          <span class="who"><b>${esc(r.name)}${r.id === me ? ' <span class="badge gold">Siz</span>' : ''}</b>
+            <small><span class="w">${r.cw} G</span> · <span class="d">${r.cd} D</span> · <span class="l">${r.cl} M</span>${r.tgUsername ? ' · @' + esc(r.tgUsername) : ''}</small></span>
+          <span class="rt">${r.rating}<small>reyting</small></span>
+        </div>`;
+      $('#list').innerHTML = list.map(row).join('') || '<div class="card muted center">Hali hech kim bellashmagan. Birinchi bo‘ling!</div>';
+      if (u && u.played && !list.some((r) => r.id === me)) $('#me').innerHTML = `<div class="lb" style="margin-bottom:14px">${row(u)}</div>`;
+    })();
+  </script>
+</body>
+</html>

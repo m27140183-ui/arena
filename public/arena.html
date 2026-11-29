@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>EasyLearn Arena — bellashuv</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <div id="compHead" class="row between" style="margin-bottom:14px"></div>
+
+    <!-- Ro'yxatdan o'tish -->
+    <section id="joinView" class="card narrow hidden" style="margin:0 auto">
+      <h2>Musobaqaga kirish</h2>
+      <p class="muted">Ismingiz va familiyangizni kiriting. Natijalar jadvalida shu ism ko‘rinadi.</p>
+      <form id="joinForm">
+        <label for="name">Ism va familiya</label>
+        <input id="name" required minlength="2" maxlength="60" placeholder="Masalan: Aziz Karimov" autocomplete="name">
+        <label for="school">Maktab / sinf (ixtiyoriy)</label>
+        <input id="school" maxlength="80" placeholder="Masalan: 12-maktab, 9-sinf">
+        <div style="margin-top:16px"><button class="btn primary lg block" type="submit">Kirish ⚔</button></div>
+        <div id="joinErr"></div>
+      </form>
+    </section>
+
+    <!-- O'yin -->
+    <section id="playView" class="hidden">
+      <div class="status-strip" id="strip"></div>
+      <div class="card stage" id="stage"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/match.js"></script>
+  <script src="/js/arena.js"></script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>EasyLearn Arena — Admin panel</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <!-- Kirish -->
+    <section id="loginView" class="card narrow hidden" style="margin:40px auto">
+      <h2>🔐 Admin panel</h2>
+      <form id="loginForm">
+        <label for="pw">Parol</label>
+        <input id="pw" type="password" required autocomplete="current-password">
+        <div style="margin-top:14px"><button class="btn primary block" type="submit">Kirish</button></div>
+        <div id="loginErr"></div>
+      </form>
+    </section>
+
+    <section id="adminView" class="hidden">
+      <div class="row between" style="margin-bottom:12px">
+        <h2 style="margin:0">Admin panel</h2>
+        <button class="btn sm ghost" id="logout">Chiqish</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="comps">🏟 Musobaqalar</button>
+        <button class="tab" data-tab="monitor">📊 Kuzatuv va Duel</button>
+        <button class="tab" data-tab="tours">🏆 Turnirlar</button>
+        <button class="tab" data-tab="subjects">📘 Fanlar</button>
+        <button class="tab" data-tab="questions">❓ Savollar</button>
+      </div>
+
+      <!-- Musobaqalar -->
+      <div data-panel="comps">
+        <div class="card">
+          <h3 id="compFormTitle">Yangi musobaqa</h3>
+          <form id="compForm">
+            <div class="form-grid">
+              <div><label>Musobaqa nomi</label><input name="name" required maxlength="120" placeholder="Matematika — tuman bosqichi"></div>
+              <div><label>Fan</label><select name="subjectId" required></select></div>
+              <div><label>Sana</label><input name="date" type="date" required></div>
+              <div><label>Boshlanish vaqti</label><input name="start" type="time" required></div>
+              <div><label>Tugash vaqti</label><input name="end" type="time" required></div>
+              <div><label>Bellashuvdagi savollar</label>
+                <select name="questionsPerMatch"><option value="5">5 ta</option><option value="6">6 ta</option></select></div>
+              <div><label>Har bir savolga vaqt (soniya)</label><input name="secondsPerQuestion" type="number" min="5" max="120" value="20" required></div>
+            </div>
+            <div class="row" style="margin-top:16px">
+              <button class="btn primary" type="submit" id="compSubmit">Saqlash</button>
+              <button class="btn ghost hidden" type="button" id="compCancel">Bekor qilish</button>
+            </div>
+            <div id="compErr"></div>
+          </form>
+        </div>
+        <div class="card"><h3>Musobaqalar ro‘yxati</h3><div id="compList" class="list"></div></div>
+      </div>
+
+      <!-- Kuzatuv -->
+      <div data-panel="monitor" class="hidden">
+        <div class="card">
+          <div class="row">
+            <select id="monComp" style="max-width:420px"></select>
+            <span id="monStatus"></span><b id="monLeft" class="badge gold"></b>
+            <span class="spacer"></span>
+            <button class="btn sm" id="monExport">⬇ CSV</button>
+            <a class="btn sm" id="monResults" target="_blank">📊 Natijalar sahifasi</a>
+          </div>
+        </div>
+        <div id="monBody"></div>
+      </div>
+
+      <!-- Turnirlar -->
+      <div data-panel="tours" class="hidden">
+        <div class="card">
+          <h3>Yangi turnir (pley-off)</h3>
+          <p class="muted small" style="margin-top:0">O‘quvchilar havola orqali ro‘yxatdan o‘tadi. “Boshlash” bosilganda jadval tasodifiy tuziladi; juftliklar 1v1 bellashadi, yutqazgan chiqib ketadi.</p>
+          <form id="tourForm">
+            <div class="form-grid">
+              <div><label>Turnir nomi</label><input name="name" required maxlength="120" placeholder="Matematika kubogi"></div>
+              <div><label>Fan</label><select name="subjectId" required></select></div>
+              <div><label>Ishtirokchilar (maksimal)</label>
+                <select name="maxPlayers"><option value="4">4 ta</option><option value="8" selected>8 ta</option><option value="16">16 ta</option><option value="32">32 ta</option></select></div>
+              <div><label>Bellashuvdagi savollar</label><input name="questionsPerMatch" type="number" min="3" max="10" value="5" required></div>
+              <div><label>Har bir savolga vaqt (soniya)</label><input name="secondsPerQuestion" type="number" min="5" max="120" value="20" required></div>
+            </div>
+            <div class="row" style="margin-top:16px"><button class="btn primary" type="submit">Turnir yaratish</button></div>
+            <div id="tourErr"></div>
+          </form>
+        </div>
+        <div class="card"><h3>Turnirlar</h3><div id="tourList" class="list"></div></div>
+      </div>
+
+      <!-- Fanlar -->
+      <div data-panel="subjects" class="hidden">
+        <div class="card">
+          <h3>Fan qo‘shish</h3>
+          <form id="subjForm" class="row">
+            <input name="name" required maxlength="80" placeholder="Masalan: Fizika" style="max-width:360px">
+            <button class="btn primary" type="submit">Qo‘shish</button>
+          </form>
+        </div>
+        <div class="card"><h3>Fanlar</h3><div id="subjList" class="list"></div></div>
+      </div>
+
+      <!-- Savollar -->
+      <div data-panel="questions" class="hidden">
+        <div class="card">
+          <div class="row">
+            <label style="margin:0">Fan:</label>
+            <select id="qSubject" style="max-width:280px"></select>
+            <input id="qSearch" placeholder="Qidirish…" style="max-width:260px">
+            <span class="spacer"></span>
+            <span id="qCount" class="badge gold"></span>
+          </div>
+        </div>
+        <div class="grid two" style="margin-top:18px;align-items:start">
+          <div class="card" style="margin:0">
+            <h3 id="qFormTitle">Savol qo‘shish</h3>
+            <form id="qForm">
+              <label>Savol matni</label>
+              <textarea name="text" required maxlength="1000"></textarea>
+              <label>Variantlar (to‘g‘ri javobni belgilang)</label>
+              <div id="optInputs"></div>
+              <div class="row" style="margin-top:12px">
+                <button class="btn primary" type="submit">Saqlash</button>
+                <button class="btn ghost hidden" type="button" id="qCancel">Bekor qilish</button>
+              </div>
+              <div id="qErr"></div>
+            </form>
+          </div>
+          <div class="card" style="margin:0">
+            <h3>Ko‘plab savol import qilish</h3>
+            <p class="muted small" style="margin-top:0">Har bir savol orasida bo‘sh qator qoldiring. To‘g‘ri javob oldiga <b>*</b> qo‘ying:</p>
+            <pre class="muted small" style="background:#0f1527;padding:10px;border-radius:10px;border:1px solid var(--line);margin:0 0 8px">2 + 2 = ?
+A) 3
+*B) 4
+C) 5
+D) 6
+
+Uchburchak burchaklari yig‘indisi?
+A) 90°
+*B) 180°
+C) 270°
+D) 360°</pre>
+            <textarea id="importText" style="min-height:140px" placeholder="Savollarni shu yerga joylashtiring (yoki JSON massiv)"></textarea>
+            <div class="row" style="margin-top:10px"><button class="btn" id="importBtn">Import qilish</button></div>
+            <div id="importMsg"></div>
+          </div>
+        </div>
+        <div class="card"><div id="qList" class="list"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

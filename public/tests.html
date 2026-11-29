@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Testlar — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <!-- Sozlash -->
+    <section id="setupView" class="hidden">
+      <div style="margin-bottom:14px">
+        <div class="eyebrow">O‘zingizni sinang</div>
+        <h2 style="margin:4px 0 0">📝 Testlar</h2>
+      </div>
+      <div class="grid two" style="align-items:start">
+        <div class="card" style="margin:0">
+          <label style="margin-top:0">Fan</label>
+          <div class="seg" id="subjSeg"></div>
+          <label>Savollar soni</label>
+          <div class="seg" id="countSeg"></div>
+          <p class="muted small" id="setupInfo" style="margin:14px 0 0"></p>
+          <button class="btn primary lg block" id="startBtn" style="margin-top:16px">Testni boshlash →</button>
+          <p class="faint small" style="margin:10px 0 0">To‘g‘ri javoblar test topshirilgandan keyin ko‘rsatiladi. Har bir to‘g‘ri javob uchun +1 <i class="coin"></i>.</p>
+        </div>
+        <div class="card" style="margin:0">
+          <h3>Mening testlarim</h3>
+          <div id="history" class="mini"><div class="muted small">Yuklanmoqda…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Test ishlash -->
+    <section id="runView" class="hidden">
+      <div class="row between" style="margin-bottom:12px">
+        <div><div class="eyebrow" id="runSubject"></div><h2 style="margin:4px 0 0" id="runTitle">Savol</h2></div>
+        <span class="badge gold tnum" id="runTimer">00:00</span>
+      </div>
+      <div class="test-layout">
+        <div class="card" style="margin:0">
+          <div class="timebar"><i id="runBar"></i></div>
+          <div class="qtext" id="qText"></div>
+          <div class="options" id="qOpts"></div>
+          <div class="row between" style="margin-top:16px">
+            <button class="btn" id="prevBtn">← Oldingi</button>
+            <button class="btn" id="nextBtn">Keyingi →</button>
+          </div>
+        </div>
+        <div class="card" style="margin:0">
+          <div class="row between" style="margin-bottom:10px"><b>Savollar</b><span class="muted small" id="answeredCount"></span></div>
+          <div class="qnav" id="qNav"></div>
+          <button class="btn primary block" id="submitBtn" style="margin-top:16px">Testni topshirish</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Natija -->
+    <section id="doneView" class="hidden">
+      <div class="card center">
+        <div class="eyebrow" id="doneSubject"></div>
+        <div class="ring" id="doneRing" style="margin-top:14px"><b id="donePct">0%</b></div>
+        <div class="score-line" id="doneScore"></div>
+        <div id="doneMeta" class="muted"></div>
+        <div class="row" style="justify-content:center;margin-top:16px">
+          <button class="btn primary" id="retryBtn">↻ Yana test</button>
+          <a class="btn" href="/challenge">⚔ Bellashuvga</a>
+        </div>
+      </div>
+      <div class="row between" style="margin:22px 0 10px">
+        <h3 style="margin:0">Javoblarni ko‘rib chiqish</h3>
+        <div class="seg" id="reviewFilter"><button class="on" data-f="all">Hammasi</button><button data-f="bad">Xatolar</button></div>
+      </div>
+      <div id="review"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/tests.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Turnirlar — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap" style="max-width:1200px">
+    <!-- Ro'yxat -->
+    <section id="listView" class="hidden">
+      <div style="margin-bottom:14px">
+        <div class="eyebrow">Pley-off</div>
+        <h2 style="margin:4px 0 0">🏆 Turnirlar</h2>
+        <p class="muted" style="margin:6px 0 0">Har bir bosqichda 1v1 bellashuv: yutgan keyingi bosqichga o‘tadi, yutqazgan chiqib ketadi. Finaldagi g‘olib — <b style="color:var(--gold2)">CHAMPION</b>.</p>
+      </div>
+      <div id="tList" class="grid two"><div class="muted">Yuklanmoqda…</div></div>
+    </section>
+
+    <!-- Bitta turnir -->
+    <section id="tView" class="hidden">
+      <div class="row between" style="margin-bottom:14px">
+        <div>
+          <div class="eyebrow" id="tSub"></div>
+          <h2 style="margin:4px 0 0" id="tName"></h2>
+        </div>
+        <div class="row"><span id="live" class="badge"><span class="dot"></span>Ulanmoqda</span><span id="tState"></span></div>
+      </div>
+      <div id="adminBar" class="card flat hidden" style="margin-bottom:16px"></div>
+      <div class="card stage" id="me" style="min-height:0"></div>
+      <div class="card" id="bracketCard" style="margin-top:16px">
+        <div class="row between" style="margin-bottom:12px"><h3 style="margin:0" id="bracketTitle">Jadval</h3><span class="muted small" id="bracketHint"></span></div>
+        <div id="bracket"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/match.js"></script>
+  <script src="/js/tournament.js"></script>
+</body>
+</html>

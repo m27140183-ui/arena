@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>EasyLearn Arena — Duel</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <section id="listView" class="hidden">
+      <div class="hero" style="padding-top:10px">
+        <h1 style="font-size:40px"><span class="sword">⚔</span> DUEL</h1>
+        <p>Ballari teng kelgan ikki ishtirokchi uchun hal qiluvchi bellashuv.</p>
+        <div class="rules">
+          <div class="rule"><b>2</b><span>faqat ikki ishtirokchi</span></div>
+          <div class="rule"><b>5</b><span>ta savol</span></div>
+          <div class="rule"><b>✓</b><span>G‘olib — ko‘proq to‘g‘ri javob</span></div>
+          <div class="rule"><b>⏱</b><span>Teng bo‘lsa — tezroq javob bergan</span></div>
+          <div class="rule"><b>0</b><span>Umumiy ballarga ta’sir qilmaydi</span></div>
+        </div>
+      </div>
+      <h2>Duellar</h2>
+      <div id="duelList" class="list"><div class="muted">Yuklanmoqda…</div></div>
+    </section>
+
+    <section id="duelView" class="hidden">
+      <div class="row between" style="margin-bottom:14px">
+        <div><h2 style="margin:0">⚔ Duel</h2><div class="muted small" id="duelSub"></div></div>
+        <div class="row"><span id="live" class="badge"><span class="dot"></span>Ulanmoqda</span><span id="roleBadge"></span></div>
+      </div>
+      <div class="card stage" id="stage"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/match.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('duel');
+    const did = new URLSearchParams(location.search).get('d');
+    const CODE_KEY = 'duel_code_' + did;
+    let code = sessionStorage.getItem(CODE_KEY);
+    let conn = null, ui = null, last = null, resultShown = null;
+    const stage = $('#stage');
+
+    if (!did) showList(); else openDuel();
+
+    async function showList() {
+      $('#listView').classList.remove('hidden');
+      const list = await api('/api/duels');
+      if (!list.length) { $('#duelList').innerHTML = '<div class="card muted">Hozircha duel tashkil qilinmagan. Duelni admin panelda ballari teng ishtirokchilar uchun yaratish mumkin.</div>'; return; }
+      $('#duelList').innerHTML = list.reverse().map((d) => {
+        const [a, b] = d.players;
+        const w = d.players.find((p) => p.id === d.winnerId);
+        return `<div class="item row between">
+          <div><b>${esc(a.name)}</b> <span class="vs" style="font-size:15px">VS</span> <b>${esc(b.name)}</b>
+            <div class="muted small">${esc(d.competitionName || '')}</div></div>
+          <div class="row">${d.state === 'finished' ? `<span class="badge gold">🏆 ${esc(w ? w.name : '')}</span>`
+            : d.state === 'active' ? '<span class="badge active">Davom etmoqda</span>'
+            : d.state === 'draw' ? '<span class="badge">Durang</span>' : '<span class="badge upcoming">Kutilmoqda</span>'}
+            <a class="btn sm primary" href="/duel?d=${d.id}">Ochish</a></div></div>`;
+      }).join('');
+    }
+
+    async function openDuel() {
+      $('#duelView').classList.remove('hidden');
+      if (code) {
+        try { await api(`/api/duel/${did}?code=${encodeURIComponent(code)}`); }
+        catch (_) { sessionStorage.removeItem(CODE_KEY); code = null; }
+      }
+      connect();
+    }
+
+    function connect() {
+      if (conn) conn.close();
+      dropUi();
+      resultShown = null;
+      const url = `/api/duel/${did}/stream` + (code ? `?code=${encodeURIComponent(code)}` : '');
+      conn = stream(url, { duel: render }, (ok) => {
+        $('#live').innerHTML = `<span class="dot ${ok ? 'on' : ''}"></span>${ok ? 'Real vaqtda' : 'Qayta ulanmoqda…'}`;
+      });
+    }
+
+    function dropUi() { if (ui) { ui.destroy(); ui = null; } }
+
+    function playersHtml(d) {
+      const [a, b] = d.players;
+      const prog = d.match ? d.match.progress : null;
+      const one = (p, right) => `<div class="fighter ${right ? 'right' : ''}">
+        <div class="sub"><span class="dot ${p.online ? 'on' : ''}"></span>${p.online ? 'Ulangan' : 'Ulanmagan'}${p.ready && d.state === 'waiting' ? ' · ✅ Tayyor' : ''}</div>
+        <div class="name">${esc(p.name)}</div>
+        ${p.school ? `<div class="sub">${esc(p.school)}</div>` : ''}
+        ${prog ? `<div class="score">${prog[p.id].correct}</div><div class="sub">${prog[p.id].answered}/${d.match.total} javob · ${fmtSec(prog[p.id].timeMs)}</div>` : ''}
+      </div>`;
+      return `<div class="versus">${one(a)}<div class="vs">VS</div>${one(b, true)}</div>`;
+    }
+
+    function render(v) {
+      last = v;
+      const d = v.duel;
+      const me = v.you ? d.players.find((p) => p.id === v.you) : null;
+      $('#duelSub').textContent = d.players.map((p) => p.name).join(' — ');
+      $('#roleBadge').innerHTML = me ? `<span class="badge gold">Siz: ${esc(me.name)}</span>` : '<span class="badge">Tomoshabin</span>';
+
+      // Ishtirokchi bellashuvda
+      if (me && v.match && v.match.state === 'active') {
+        if (!ui) { stage.innerHTML = ''; ui = new MatchUI(stage, answer); }
+        ui.update(v.match, me.name);
+        return;
+      }
+      dropUi();
+
+      if (d.state === 'finished' || d.state === 'draw') {
+        const key = d.id + d.state + (d.match ? d.match.state : '');
+        if (resultShown === key) return;
+        resultShown = key;
+        const w = d.players.find((p) => p.id === d.winnerId);
+        let html = '';
+        if (me && v.match && v.match.result) html = outcomeHtml(v.match.result);
+        html += `<div class="center" style="margin:10px 0 18px">${w
+          ? `<div style="font-size:44px">🏆</div><h2>Duel g‘olibi: <span style="color:var(--gold2)">${esc(w.name)}</span></h2>
+             ${d.match && d.match.result && d.match.result.decidedByTime ? '<p class="muted">To‘g‘ri javoblar teng edi — tezroq javob bergan ishtirokchi g‘olib.</p>' : ''}`
+          : '<h2>Durang — admin duelni qayta o‘tkazadi</h2>'}</div>` + playersHtml(d);
+        stage.innerHTML = html;
+        return;
+      }
+      resultShown = null;
+
+      if (d.state === 'active') {
+        stage.innerHTML = `<div class="big-center"><div class="spinner"></div><h2>Duel davom etmoqda</h2></div>` + playersHtml(d);
+        return;
+      }
+
+      // Kutish holati
+      if (document.activeElement && document.activeElement.id === 'codeIn') return;
+      let action = '';
+      if (me) {
+        action = me.ready
+          ? `<p class="muted">Siz tayyorsiz. Raqib tayyor bo‘lishini kutyapmiz…</p><div class="spinner"></div>`
+          : `<p class="muted">Ikkala ishtirokchi “Tayyorman” tugmasini bosgach duel boshlanadi.</p>
+             <button class="btn primary lg" id="readyBtn">Tayyorman ⚔</button>`;
+      } else {
+        action = `<p class="muted">Agar siz ushbu duel ishtirokchisi bo‘lsangiz, admin bergan 4 xonali kodni kiriting.</p>
+          <form id="codeForm" class="row" style="justify-content:center">
+            <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="Kod" style="max-width:140px;text-align:center;font-size:20px;letter-spacing:.2em">
+            <button class="btn primary" type="submit">Kirish</button>
+          </form>`;
+      }
+      stage.innerHTML = `<div class="big-center"><div class="icon">⚔</div><h2>Duel boshlanishini kutmoqda</h2>
+        ${d.note ? `<p class="badge red">${esc(d.note)}</p>` : ''}</div>
+        ${playersHtml(d)}
+        <div class="center">${action}</div>
+        <div class="muted small center" style="margin-top:14px">5 ta savol · g‘olib — ko‘proq to‘g‘ri javob, teng bo‘lsa — tezroq javob bergan · umumiy ballarga ta’sir qilmaydi</div>`;
+      const rb = $('#readyBtn');
+      if (rb) rb.addEventListener('click', async () => {
+        rb.disabled = true;
+        try { await api(`/api/duel/${did}/ready`, { body: { code } }); } catch (e) { toast(e.message, true); rb.disabled = false; }
+      });
+      const cf = $('#codeForm');
+      if (cf) cf.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const c = $('#codeIn').value.trim();
+        try {
+          await api(`/api/duel/${did}?code=${encodeURIComponent(c)}`);
+          code = c; sessionStorage.setItem(CODE_KEY, c); connect();
+        } catch (err) { toast(err.message, true); }
+      });
+    }
+
+    function answer(matchId, index, choice) {
+      return api(`/api/duel/${did}/answer`, { body: { code, index, choice } });
+    }
+  </script>
+</body>
+</html>

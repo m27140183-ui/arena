@@ -1,0 +1,233 @@
+// Umumiy yordamchi funksiyalar (barcha sahifalar uchun)
+const BRAND = 'EasyLearn';
+
+// ---------- Telegram Mini App ----------
+// Telegram ichida ochilganda manzilda #tgWebAppData bo'ladi. Shundagina telegram-web-app.js yuklanadi,
+// shuning uchun oddiy brauzerda (va internetsiz lokal tarmoqda) hech narsa o'zgarmaydi.
+(function () {
+  try {
+    if (/tgWebAppData|tgWebAppPlatform/.test(location.hash)) sessionStorage.setItem('el_tg', '1');
+    if (sessionStorage.getItem('el_tg') === '1' && !window.Telegram) {
+      document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+    }
+  } catch (_) { /* sessionStorage yo'q */ }
+})();
+function tgApp() {
+  const w = window.Telegram && window.Telegram.WebApp;
+  return w && w.initData ? w : null;
+}
+function tgInit(isHome) {
+  const w = tgApp();
+  if (!w) return;
+  document.body.classList.add('tg');
+  try {
+    w.ready(); w.expand();
+    if (w.setHeaderColor) w.setHeaderColor('#0a0d14');
+    if (w.setBackgroundColor) w.setBackgroundColor('#0a0d14');
+    if (w.disableVerticalSwipes) w.disableVerticalSwipes();
+    if (w.BackButton) {
+      if (isHome) w.BackButton.hide();
+      else { w.BackButton.show(); w.BackButton.onClick(() => (history.length > 1 ? history.back() : (location.href = '/'))); }
+    }
+  } catch (_) {}
+}
+function haptic(kind) {
+  const w = tgApp();
+  try {
+    if (!w || !w.HapticFeedback) { if (navigator.vibrate && kind === 'error') navigator.vibrate(60); return; }
+    if (kind === 'success' || kind === 'error' || kind === 'warning') w.HapticFeedback.notificationOccurred(kind);
+    else w.HapticFeedback.impactOccurred(kind || 'light');
+  } catch (_) {}
+}
+
+// ---------- DOM ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- API ----------
+const USER_KEY = 'el_user_token';
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const adminToken = sessionStorage.getItem('arena_admin');
+  if (adminToken && path.startsWith('/api/admin')) headers.Authorization = 'Bearer ' + adminToken;
+  const ut = localStorage.getItem(USER_KEY);
+  if (ut && !path.startsWith('/api/admin')) headers['X-User-Token'] = ut;
+  const res = await fetch(path, {
+    method: opts.method || (opts.body ? 'POST' : 'GET'),
+    headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
+  if (!res.ok) {
+    const e = new Error((data && data.error) || 'Xatolik yuz berdi');
+    e.status = res.status;
+    throw e;
+  }
+  return data;
+}
+
+function toast(msg, isErr = false) {
+  $$('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+const STATUS_LABEL = { upcoming: 'Kutilmoqda', active: 'Davom etmoqda', finished: 'Yakunlangan' };
+const statusBadge = (s) => `<span class="badge ${s}">${STATUS_LABEL[s] || s}</span>`;
+
+function fmtDate(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function fmtDuration(ms) {
+  ms = Math.max(0, ms);
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
+const fmtSec = (ms) => (ms / 1000).toFixed(1) + ' s';
+function fmtAgo(iso) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return 'hozirgina';
+  if (s < 3600) return Math.floor(s / 60) + ' daqiqa oldin';
+  if (s < 86400) return Math.floor(s / 3600) + ' soat oldin';
+  return fmtDate(iso);
+}
+const signed = (n) => (n > 0 ? '+' + n : String(n));
+
+// Server va brauzer soatlari orasidagi farq
+let clockOffset = 0;
+function syncClock(serverNow) { if (serverNow) clockOffset = serverNow - Date.now(); }
+const serverTime = () => Date.now() + clockOffset;
+
+// ---------- Sarlavha va menyu ----------
+const NAV = [
+  ['/', 'Bosh sahifa', 'home', '🏠'],
+  ['/challenge', 'Bellashuv', 'challenge', '⚔'],
+  ['/#arenas', 'Arena', 'arena', '🏟'],
+  ['/tournament', 'Turnirlar', 'tournament', '🏆', true], // faqat kompyuter menyusida (mobil: Arena ichida)
+  ['/tests', 'Testlar', 'tests', '📝'],
+  ['/rating', 'Reyting', 'rating', '🏆'],
+  ['/profile', 'Profil', 'profile', '👤'],
+];
+function topbar(active) {
+  if (active === 'results' || active === 'duel') active = 'arena';
+  const tabActive = active === 'tournament' ? 'arena' : active;
+  setTimeout(() => { tgInit(active === 'home'); renderUserChip(); }, 0);
+  return `<header class="topbar">
+    <a class="brand" href="/"><span class="logo">E</span><span class="word">Easy<b>Learn</b></span></a>
+    <nav class="nav">${NAV.map(([h, t, k]) => `<a href="${h}" class="${k === active ? 'active' : ''}">${t}</a>`).join('')}</nav>
+    <span class="spacer"></span>
+    <a class="admin-link" href="/admin">Admin</a>
+    <span id="userChip"></span>
+  </header>
+  <nav class="tabbar">${NAV.filter((n) => !n[4]).map(([h, t, k, i]) => `<a href="${h}" class="${k === tabActive ? 'active' : ''}"><span class="i">${i}</span>${t.split(' ')[0]}</a>`).join('')}</nav>`;
+}
+
+// ---------- Foydalanuvchi ----------
+let currentUser = null;
+let userPromise = null;
+const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const avatar = (u, cls = '') => `<span class="ava ${cls}">${u && u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc(initials(u && u.name))}</span>`;
+
+// Joriy foydalanuvchini aniqlaydi: Telegram ichida — avtomatik, brauzerda — saqlangan token orqali
+function loadUser() {
+  if (userPromise) return userPromise;
+  userPromise = (async () => {
+    const w = tgApp();
+    if (w) {
+      try {
+        const r = await api('/api/auth/telegram', { body: { initData: w.initData } });
+        localStorage.setItem(USER_KEY, r.token);
+        return (currentUser = r.user);
+      } catch (e) { console.warn('Telegram auth:', e.message); }
+    }
+    if (localStorage.getItem(USER_KEY)) {
+      try { return (currentUser = await api('/api/auth/me')); }
+      catch (e) { if (e.status === 401) localStorage.removeItem(USER_KEY); }
+    }
+    return null;
+  })();
+  return userPromise;
+}
+function setUser(u) { currentUser = u; userPromise = Promise.resolve(u); renderUserChip(); }
+
+// Foydalanuvchi bo'lmasa ism so'raladi
+async function requireUser(reason) {
+  const u = await loadUser();
+  if (u) return u;
+  return askName(reason);
+}
+
+function askName(reason, initial = '') {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<form class="modal">
+      <div class="eyebrow">${BRAND}</div>
+      <h3 style="margin-top:6px">Ismingizni kiriting</h3>
+      <p class="muted small" style="margin-top:0">${esc(reason || 'Reyting va natijalaringiz shu ism bilan saqlanadi.')}</p>
+      <input id="nmIn" maxlength="40" minlength="2" required placeholder="Masalan: Aziz Karimov" value="${esc(initial)}" autocomplete="name">
+      <div id="nmErr"></div>
+      <div class="row" style="margin-top:16px;justify-content:flex-end">
+        <button class="btn ghost" type="button" id="nmCancel">Bekor qilish</button>
+        <button class="btn primary" type="submit">Davom etish</button>
+      </div>
+    </form>`;
+    document.body.appendChild(back);
+    const input = $('#nmIn', back);
+    setTimeout(() => input.focus(), 50);
+    $('#nmCancel', back).onclick = () => { back.remove(); resolve(null); };
+    $('form', back).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        let u;
+        if (currentUser) u = await api('/api/auth/name', { body: { name: input.value } });
+        else {
+          const r = await api('/api/auth/guest', { body: { name: input.value } });
+          localStorage.setItem(USER_KEY, r.token);
+          u = r.user;
+        }
+        setUser(u);
+        back.remove();
+        resolve(u);
+      } catch (err) { $('#nmErr', back).innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+    };
+  });
+}
+
+async function renderUserChip() {
+  const el = $('#userChip');
+  if (!el) return;
+  const u = await loadUser();
+  if (!u) { el.innerHTML = `<a class="btn sm" href="#" id="loginBtn">Kirish</a>`; $('#loginBtn').onclick = (e) => { e.preventDefault(); askName(); }; return; }
+  el.innerHTML = `<a class="uchip" href="/profile" title="Profil">${avatar(u)}<span class="r">${u.rating}</span><span class="c"><i class="coin"></i> ${u.coins}</span></a>`;
+}
+
+// Qayta ulanuvchi SSE
+function stream(url, handlers, onStatus) {
+  let es;
+  es = new EventSource(url);
+  es.onopen = () => onStatus && onStatus(true);
+  es.onerror = () => onStatus && onStatus(false);
+  for (const [ev, fn] of Object.entries(handlers)) {
+    es.addEventListener(ev, (e) => { try { fn(JSON.parse(e.data)); } catch (err) { console.error(err); } });
+  }
+  return { close() { es && es.close(); } };
+}
+
+const LETTERS = ['A', 'B', 'C', 'D'];

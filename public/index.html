@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>EasyLearn — bellashuv, arena va testlar</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <section class="home-hero">
+      <span class="accent-bar"></span>
+      <div class="eyebrow" id="hello">Bilim — raqib oldida sinaladi</div>
+      <h1><span class="wordmark">EasyLearn</span></h1>
+      <p>Boshqa o‘quvchilar bilan real vaqtda bellashing, arena turnirlarida qatnashing va testlar bilan o‘zingizni sinang.</p>
+      <div class="row">
+        <a class="btn primary lg" href="/challenge">⚔ Bellashuvni boshlash</a>
+        <a class="btn lg" href="/tests">📝 Test ishlash</a>
+      </div>
+    </section>
+
+    <div class="modes" style="margin-top:16px">
+      <a class="mode m-battle" href="/challenge">
+        <span class="mi">⚔</span>
+        <h3>Bellashuv 1v1</h3>
+        <p>Tasodifiy raqib bilan 6 ta savol. G‘alaba reytingingizni oshiradi.</p>
+        <span class="go">Raqib topish →</span>
+      </a>
+      <a class="mode m-arena" href="#arenas">
+        <span class="mi">🏟</span>
+        <h3>Arena</h3>
+        <p>Belgilangan vaqtdagi turnir: ko‘p raqib, ball to‘plash, g‘olib aniqlanadi.</p>
+        <span class="go" id="arenaGo">Arenalar →</span>
+      </a>
+      <a class="mode m-tour" href="/tournament">
+        <span class="mi">🏆</span>
+        <h3>Turnirlar</h3>
+        <p>Pley-off: har bosqichda 1v1, yutqazgan chiqadi. Finaldagi g‘olib — CHAMPION.</p>
+        <span class="go" id="tourGo">Turnirlar →</span>
+      </a>
+      <a class="mode m-test" href="/tests">
+        <span class="mi">📝</span>
+        <h3>Testlar</h3>
+        <p>Fan tanlang, savollarni yeching va xatolaringizni ko‘rib chiqing.</p>
+        <span class="go">Testni boshlash →</span>
+      </a>
+      <a class="mode m-rating" href="/rating">
+        <span class="mi">📈</span>
+        <h3>Reyting</h3>
+        <p>Eng kuchli bellashuvchilar ro‘yxati va sizning o‘rningiz.</p>
+        <span class="go">Reytingni ko‘rish →</span>
+      </a>
+    </div>
+
+    <div class="section-title" id="arenas"><h2>🏟 Arenalar</h2><a class="small" href="/duel">⚔ Duellar</a></div>
+    <div id="list" class="grid two"><div class="muted">Yuklanmoqda…</div></div>
+
+    <div class="section-title"><h2>🏆 Turnirlar</h2><a class="small" href="/tournament">Barchasi →</a></div>
+    <div id="tours" class="grid two"><div class="muted">Yuklanmoqda…</div></div>
+
+    <div class="grid two" style="margin-top:28px;align-items:start">
+      <div class="card" style="margin:0">
+        <h3>Arena qanday o‘tadi?</h3>
+        <ol class="muted" style="margin:0;padding-left:20px;display:grid;gap:5px">
+          <li>Arenani tanlang va ismingizni kiriting.</li>
+          <li>Boshlanganda tizim sizga tasodifiy raqib topadi.</li>
+          <li>Ikkalangizga bir xil 5–6 ta savol. Ko‘proq to‘g‘ri javob — g‘alaba.</li>
+          <li>G‘alaba <b class="w">+2</b>, durang <b>+1</b>, ketma-ket 3 g‘alaba <b style="color:var(--gold2)">+1 bonus</b>.</li>
+          <li>Vaqt tugagach eng ko‘p ball to‘plagan g‘olib. Ballar teng bo‘lsa — Duel.</li>
+        </ol>
+      </div>
+      <div class="card" style="margin:0">
+        <div class="row between"><h3 style="margin:0">⚡ So‘nggi bellashuvlar</h3><a class="small" href="/challenge">Barchasi</a></div>
+        <div id="recent" class="mini" style="margin-top:12px"><div class="muted small">Yuklanmoqda…</div></div>
+      </div>
+    </div>
+  </main>
+  <footer>EasyLearn — barcha fanlarni tez va oson o‘rganing</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('home');
+    loadUser().then((u) => { if (u) $('#hello').textContent = `Salom, ${u.name.split(' ')[0]}!`; });
+
+    async function load() {
+      try {
+        const list = await api('/api/competitions');
+        if (list[0]) syncClock(list[0].serverNow);
+        const live = list.filter((c) => c.status === 'active').length;
+        $('#arenaGo').textContent = live ? `🔴 ${live} ta arena davom etmoqda →` : 'Arenalar →';
+        if (!list.length) {
+          $('#list').innerHTML = '<div class="card muted">Hozircha arena yo‘q. Admin panel orqali yaratiladi.</div>';
+          return;
+        }
+        const order = { active: 0, upcoming: 1, finished: 2 };
+        list.sort((a, b) => order[a.status] - order[b.status]);
+        $('#list').innerHTML = list.slice(0, 8).map((c) => `
+          <div class="card comp" style="margin:0">
+            <div class="row between"><span class="badge">📘 ${esc(c.subjectName)}</span>${statusBadge(c.status)}</div>
+            <h3>${esc(c.name)}</h3>
+            <div class="facts">
+              <div class="fact"><small>Boshlanish</small><b>${fmtTime(c.startAt)}</b><div class="faint small">${fmtDate(c.startAt)}</div></div>
+              <div class="fact"><small>Savollar</small><b>${c.questionsPerMatch}</b><div class="faint small">${c.secondsPerQuestion} s / savol</div></div>
+              <div class="fact"><small>Ishtirokchi</small><b>${c.participantsCount}</b><div class="faint small">tugash ${fmtTime(c.endAt)}</div></div>
+            </div>
+            <div class="muted small" data-cd="${c.status}" data-start="${c.startAt}" data-end="${c.endAt}"></div>
+            <div class="row">
+              ${c.status !== 'finished' ? `<a class="btn primary" href="/arena?c=${c.id}">${c.status === 'active' ? 'Qo‘shilish ⚔' : 'Ro‘yxatdan o‘tish'}</a>` : ''}
+              <a class="btn" href="/results?c=${c.id}">Natijalar</a>
+            </div>
+          </div>`).join('');
+        tickCd();
+        if (location.hash === '#arenas' && !window._scrolled) { window._scrolled = true; $('#arenas').scrollIntoView({ behavior: 'smooth' }); }
+      } catch (e) {
+        $('#list').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+      }
+    }
+    async function loadRecent() {
+      try {
+        const d = await api('/api/challenge/lobby');
+        $('#recent').innerHTML = d.recent.slice(0, 6).map((m) => {
+          const [a, b] = m.players;
+          const nm = (p) => `<b class="${m.winnerId === p.id ? 'w' : ''}">${esc(p.name)}</b>`;
+          return `<div class="m"><span>${nm(a)} <span class="muted">${a.correct}:${b.correct}</span> ${nm(b)}</span><span class="faint small">${esc(m.subjectName)}</span></div>`;
+        }).join('') || '<div class="muted small">Hali bellashuvlar bo‘lmagan. Birinchi bo‘ling!</div>';
+      } catch (_) {}
+    }
+    function tickCd() {
+      $$('[data-cd]').forEach((el) => {
+        const t = serverTime();
+        if (el.dataset.cd === 'upcoming') el.textContent = '⏳ Boshlanishiga: ' + fmtDuration(Date.parse(el.dataset.start) - t);
+        else if (el.dataset.cd === 'active') el.textContent = '⏳ Tugashiga: ' + fmtDuration(Date.parse(el.dataset.end) - t);
+      });
+    }
+    async function loadTours() {
+      try {
+        const list = await api('/api/tournaments');
+        const open = list.filter((t) => t.state !== 'finished').length;
+        $('#tourGo').textContent = open ? `${open} ta ochiq turnir →` : 'Turnirlar →';
+        const L = { registration: ['upcoming', 'Ro‘yxatdan o‘tish'], running: ['active', 'Davom etmoqda'], finished: ['finished', 'Yakunlangan'] };
+        $('#tours').innerHTML = list.slice(0, 4).map((t) => `
+          <a class="card comp" href="/tournament?t=${t.id}" style="margin:0;color:inherit;text-decoration:none">
+            <div class="row between"><span class="badge">📘 ${esc(t.subjectName)}</span><span class="badge ${L[t.state][0]}">${L[t.state][1]}</span></div>
+            <h3>${esc(t.name)}</h3>
+            <div class="muted small">👥 ${t.playersCount}/${t.maxPlayers} ishtirokchi${t.champion ? ` · 🏆 <b style="color:var(--gold2)">${esc(t.champion.name)}</b>` : ''}</div>
+          </a>`).join('') || '<div class="card muted">Hozircha turnir yo‘q.</div>';
+      } catch (_) {}
+    }
+    load(); loadRecent(); loadTours();
+    setInterval(tickCd, 1000);
+    setInterval(() => { load(); loadRecent(); loadTours(); }, 15000);
+  </script>
+</body>
+</html>

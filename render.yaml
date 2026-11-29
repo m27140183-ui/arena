@@ -1,0 +1,26 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Dashboard → New → Blueprint → shu repozitoriyni tanlang.
+# Starter tarif + disk: ma'lumotlar (db.json) deploy va qayta ishga tushishda saqlanib qoladi.
+services:
+  - type: web
+    name: easylearn
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_PASSWORD
+        sync: false   # yaratishda so'raladi — murakkab parol kiriting
+      - key: BOT_TOKEN
+        sync: false   # @BotFather tokeni (ixtiyoriy)
+      - key: WEBAPP_URL
+        sync: false   # https://<nom>.onrender.com — birinchi deploy'dan keyin kiriting
+    disk:
+      name: easylearn-data
+      mountPath: /var/data
+      sizeGB: 1

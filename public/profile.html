@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Profil — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap" style="max-width:920px">
+    <div id="body"><div class="muted">Yuklanmoqda…</div></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('profile');
+    const COINS_PER_LEVEL = 50;
+    let tab = 'challenges';
+
+    (async function render() {
+      const u = await loadUser();
+      if (!u) {
+        $('#body').innerHTML = `<div class="card center" style="padding:40px 20px">
+          <div style="font-size:48px">👤</div><h2>Profil</h2>
+          <p class="muted">Reyting, tangalar va natijalaringiz saqlanishi uchun ismingizni kiriting.</p>
+          <button class="btn primary lg" id="loginBtn2">Ismni kiritish</button></div>`;
+        $('#loginBtn2').onclick = async () => { if (await askName()) render(); };
+        return;
+      }
+      const p = await api('/api/profile');
+      const x = p.user;
+      const acc = x.testTotal ? Math.round((x.testCorrect / x.testTotal) * 100) : 0;
+      const level = Math.floor(x.coins / COINS_PER_LEVEL) + 1;
+      const lvlPct = Math.round(((x.coins % COINS_PER_LEVEL) / COINS_PER_LEVEL) * 100);
+      const winRate = x.played ? Math.round((x.cw / x.played) * 100) : 0;
+      const ach = [
+        ['⚔', 'Birinchi g‘alaba', 'Reytingli bellashuvda', x.cw >= 1],
+        ['🔥', '10 ta g‘alaba', 'Reytingli bellashuvlarda', x.cw >= 10],
+        ['📈', 'Reyting 1300+', 'Kuchlilar safida', x.rating >= 1300],
+        ['📝', 'Birinchi test', 'Testni topshirish', x.tests >= 1],
+        ['📚', '10 ta test', 'Muntazam mashq', x.tests >= 10],
+        ['🎯', 'Aniqlik 80%+', 'Kamida 20 ta savolda', x.testTotal >= 20 && acc >= 80],
+        ['🤖', 'Botni yengish', 'Mashq o‘yini', p.challenges.some((c) => c.isBot && c.outcome === 'win')],
+        ['💰', '100 tanga', 'Tangalar yig‘ish', x.coins >= 100],
+      ];
+
+      $('#body').innerHTML = `
+        <div class="card profile-head">
+          ${avatar(x, 'lg')}
+          <div style="flex:1;min-width:200px">
+            <h2 style="margin:0">${esc(x.name)}</h2>
+            <div class="muted small">${x.telegram ? '✈ Telegram akkaunt' + (x.tgUsername ? ' · @' + esc(x.tgUsername) : '') : 'Mehmon akkaunt · shu qurilmada saqlanadi'}</div>
+            <div class="level">
+              <div class="row between small"><b>${level}-daraja</b><span class="muted">${x.coins % COINS_PER_LEVEL} / ${COINS_PER_LEVEL} <i class="coin"></i></span></div>
+              <div class="bar"><i style="width:${lvlPct}%"></i></div>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn sm" id="renameBtn">✏ Ism</button>
+            ${x.telegram ? '' : '<button class="btn sm ghost" id="logoutBtn">Chiqish</button>'}
+          </div>
+        </div>
+
+        <div class="stat-row" style="margin-top:16px">
+          <div class="chip"><small>Reyting</small><b style="color:var(--gold2)">${x.rating}</b></div>
+          <div class="chip"><small>O‘rin</small><b>${x.rank ? '#' + x.rank : '—'}</b></div>
+          <div class="chip"><small>G / D / M</small><b><span class="w">${x.cw}</span>/<span class="d">${x.cd}</span>/<span class="l">${x.cl}</span></b></div>
+          <div class="chip"><small>G‘alaba foizi</small><b>${winRate}%</b></div>
+          <div class="chip"><small>Testlar</small><b>${x.tests}</b></div>
+          <div class="chip"><small>Test aniqligi</small><b>${acc}%</b></div>
+          <div class="chip"><small>Bot bilan mashq</small><b>${x.practice}</b></div>
+          <div class="chip"><small>Tangalar</small><b><i class="coin"></i> ${x.coins}</b></div>
+        </div>
+
+        <div class="card">
+          <h3>🏅 Yutuqlar <span class="muted small">${ach.filter((a) => a[3]).length} / ${ach.length}</span></h3>
+          <div class="achv">${ach.map(([i, t, s, on]) => `<div class="ach ${on ? '' : 'off'}"><span class="ai">${i}</span><span><b>${t}</b><small>${s}</small></span></div>`).join('')}</div>
+        </div>
+
+        <div class="card">
+          <div class="row between" style="margin-bottom:12px">
+            <h3 style="margin:0">Tarix</h3>
+            <div class="seg" id="histTabs">
+              <button data-t="challenges" class="${tab === 'challenges' ? 'on' : ''}">⚔ Bellashuvlar</button>
+              <button data-t="tests" class="${tab === 'tests' ? 'on' : ''}">📝 Testlar</button>
+            </div>
+          </div>
+          <div class="mini" id="hist"></div>
+        </div>`;
+
+      const renderHist = () => {
+        $('#hist').innerHTML = tab === 'challenges'
+          ? p.challenges.map((c) => `<div class="m">
+              <span><b class="${c.cancelled ? '' : c.outcome === 'win' ? 'w' : c.outcome === 'loss' ? 'l' : 'd'}">${c.cancelled ? 'Bekor qilindi' : { win: 'G‘alaba', draw: 'Durang', loss: 'Mag‘lubiyat' }[c.outcome]}</b>
+                <span class="muted">· ${c.isBot ? '🤖 ' : ''}${esc(c.opponent)}</span><br><span class="faint small">${esc(c.subjectName)} · ${c.at ? fmtAgo(c.at) : ''}</span></span>
+              <span>${c.cancelled ? '' : `<b>${c.myCorrect}:${c.oppCorrect}</b> ${c.rated ? `<span class="small ${c.ratingDelta > 0 ? 'w' : c.ratingDelta < 0 ? 'l' : ''}">${signed(c.ratingDelta)}</span>` : '<span class="faint small">mashq</span>'}`}</span></div>`).join('')
+            || '<div class="muted small">Hali bellashmagansiz. <a href="/challenge">Boshlash →</a></div>'
+          : p.tests.map((t) => `<div class="m">
+              <span><b>${esc(t.subjectName)}</b><br><span class="faint small">${fmtAgo(new Date(t.startedAt).toISOString())}${t.timeMs ? ' · ' + fmtDuration(t.timeMs) : ''}</span></span>
+              <span class="row">${t.submitted ? `<b class="${t.correct / t.total >= 0.7 ? 'w' : t.correct / t.total < 0.4 ? 'l' : ''}">${t.correct}/${t.total}</b>` : '<span class="badge upcoming">Davom etmoqda</span>'}<a class="btn sm" href="/tests?t=${t.id}">Ochish</a></span></div>`).join('')
+            || '<div class="muted small">Hali test ishlamagansiz. <a href="/tests">Boshlash →</a></div>';
+      };
+      renderHist();
+      $$('#histTabs [data-t]').forEach((b) => b.onclick = () => {
+        tab = b.dataset.t;
+        $$('#histTabs button').forEach((y) => y.classList.toggle('on', y === b));
+        renderHist();
+      });
+      $('#renameBtn').onclick = async () => { if (await askName('Yangi ismingizni kiriting.', x.name)) render(); };
+      const lo = $('#logoutBtn');
+      if (lo) lo.onclick = () => {
+        if (!confirm('Bu qurilmadan chiqasizmi? Mehmon akkauntga qayta kirib bo‘lmaydi — reyting va natijalar shu akkauntda qoladi.')) return;
+        localStorage.removeItem(USER_KEY);
+        location.href = '/';
+      };
+    })();
+  </script>
+</body>
+</html>

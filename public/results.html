@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>EasyLearn Arena — natijalar</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <div id="picker" class="hidden">
+      <h2>Natijalar</h2>
+      <p class="muted">Musobaqani tanlang:</p>
+      <div id="compList" class="grid two"></div>
+    </div>
+
+    <div id="board" class="hidden">
+      <div class="row between" style="margin-bottom:14px">
+        <div>
+          <h2 style="margin:0" id="title">Natijalar</h2>
+          <div class="muted small" id="sub"></div>
+        </div>
+        <div class="row"><span id="live" class="badge"><span class="dot"></span>Ulanmoqda</span><span id="status"></span><b id="left" class="badge gold"></b></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th class="num">#</th><th>Ishtirokchi</th><th class="num">O‘yin</th>
+            <th class="num">G</th><th class="num">D</th><th class="num">M</th>
+            <th class="num">Bonus</th><th class="num">To‘g‘ri</th><th class="num">Ball</th>
+          </tr></thead>
+          <tbody id="rows"><tr><td colspan="9" class="muted center">Yuklanmoqda…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="muted small" style="margin-top:10px">G — g‘alaba (+2), D — durang (+1), M — mag‘lubiyat (0), Bonus — ketma-ket 3 g‘alaba (+1).
+        <span class="badge gold">teng</span> — ballari teng ishtirokchilar (duel orqali aniqlanadi). O‘z qatoringiz ajratib ko‘rsatiladi.</p>
+
+      <div id="duelsBox" class="card hidden" style="margin-top:18px">
+        <h3>⚔ Duellar</h3>
+        <div id="duels" class="mini"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('results');
+    const cid = new URLSearchParams(location.search).get('c');
+    const prev = new Map();
+    let comp = null;
+
+    if (!cid) pick(); else watch();
+
+    async function pick() {
+      $('#picker').classList.remove('hidden');
+      const list = await api('/api/competitions');
+      $('#compList').innerHTML = list.length ? list.map((c) => `
+        <a class="card comp" href="/results?c=${c.id}" style="color:inherit;text-decoration:none">
+          <div class="row between"><h3>${esc(c.name)}</h3>${statusBadge(c.status)}</div>
+          <div class="muted small">📘 ${esc(c.subjectName)} · ${fmtDate(c.startAt)} ${fmtTime(c.startAt)}–${fmtTime(c.endAt)} · 👥 ${c.participantsCount}</div>
+        </a>`).join('') : '<div class="card muted">Musobaqalar yo‘q</div>';
+      if (list.length === 1) location.replace('/results?c=' + list[0].id);
+    }
+
+    function watch() {
+      $('#board').classList.remove('hidden');
+      stream(`/api/results/${cid}/stream`, { results: render }, (ok) => {
+        $('#live').innerHTML = `<span class="dot ${ok ? 'on' : ''}"></span>${ok ? 'Real vaqtda' : 'Qayta ulanmoqda…'}`;
+      });
+      setInterval(tickLeft, 500);
+    }
+
+    function tickLeft() {
+      if (!comp) return;
+      const el = $('#left');
+      if (comp.status === 'active') el.textContent = '⏳ ' + fmtDuration(Date.parse(comp.endAt) - serverTime());
+      else if (comp.status === 'upcoming') el.textContent = 'Boshlanishiga ' + fmtDuration(Date.parse(comp.startAt) - serverTime());
+      else el.textContent = '🏁 Yakunlangan';
+    }
+
+    function render(data) {
+      comp = data.competition;
+      syncClock(comp.serverNow);
+      document.title = 'Natijalar — ' + comp.name;
+      $('#title').textContent = comp.name;
+      $('#sub').textContent = `📘 ${comp.subjectName} · ${fmtDate(comp.startAt)} ${fmtTime(comp.startAt)}–${fmtTime(comp.endAt)} · 👥 ${comp.participantsCount} ishtirokchi`;
+      $('#status').innerHTML = statusBadge(comp.status);
+      tickLeft();
+      const me = localStorage.getItem('arena_me_' + cid);
+      const names = Object.fromEntries(data.rows.map((r) => [r.id, r.name]));
+      if (!data.rows.length) {
+        $('#rows').innerHTML = '<tr><td colspan="9" class="muted center">Hali ishtirokchilar yo‘q</td></tr>';
+      } else {
+        $('#rows').innerHTML = data.rows.map((r) => {
+          const sig = `${r.points}|${r.played}`;
+          const changed = prev.has(r.id) && prev.get(r.id) !== sig;
+          prev.set(r.id, sig);
+          const st = r.status === 'match' ? '⚔' : r.status === 'queue' ? '⏳' : '';
+          return `<tr class="${r.id === me ? 'me' : ''} ${changed ? 'flash' : ''}">
+            <td class="num rank r${r.rank}">${r.rank <= 3 && r.played ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</td>
+            <td><span class="dot ${r.online ? 'on' : ''}"></span><b>${esc(r.name)}</b> ${st}
+              ${r.school ? `<span class="muted small"> · ${esc(r.school)}</span>` : ''}
+              ${r.tied ? ' <span class="badge gold">teng</span>' : ''}
+              ${r.duelWins ? ` <span class="badge red">duel g‘olibi ×${r.duelWins}</span>` : ''}
+              ${r.id === me ? ' <span class="badge">Siz</span>' : ''}</td>
+            <td class="num">${r.played}</td>
+            <td class="num w">${r.wins}</td><td class="num d">${r.draws}</td><td class="num l">${r.losses}</td>
+            <td class="num">${r.bonuses}</td>
+            <td class="num muted">${r.correct}/${r.answered}</td>
+            <td class="num pts">${r.points}</td></tr>`;
+        }).join('');
+      }
+      const duels = data.duels || [];
+      $('#duelsBox').classList.toggle('hidden', !duels.length);
+      $('#duels').innerHTML = duels.map((d) => {
+        const [a, b] = d.players;
+        const label = d.state === 'finished' ? `G‘olib: <b style="color:var(--gold2)">${esc(names[d.winnerId] || '')}</b>`
+          : d.state === 'active' ? '<span class="badge active">Davom etmoqda</span>'
+          : d.state === 'draw' ? '<span class="badge">Durang — qayta o‘tkaziladi</span>' : '<span class="badge upcoming">Kutilmoqda</span>';
+        const score = d.match ? ` (${d.match.progress[a.id].correct} : ${d.match.progress[b.id].correct})` : '';
+        return `<div class="m"><span>${esc(a.name)} <b class="vs" style="font-size:14px">VS</b> ${esc(b.name)}${score}</span>
+          <span class="row">${label}<a class="btn sm" href="/duel?d=${d.id}">Ko‘rish</a></span></div>`;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
