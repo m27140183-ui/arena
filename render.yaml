@@ -20,6 +20,10 @@ services:
         sync: false   # @BotFather tokeni (ixtiyoriy)
       - key: WEBAPP_URL
         sync: false   # https://<nom>.onrender.com — birinchi deploy'dan keyin kiriting
+      - key: ADMIN_IDS
+        sync: false   # bosh adminlarning Telegram ID'lari (botga /myid yozib bilasiz), vergul bilan
+      - key: REPORT_HOUR
+        value: "20"   # kunlik hisobot soati, Toshkent vaqti
     disk:
       name: easylearn-data
       mountPath: /var/data

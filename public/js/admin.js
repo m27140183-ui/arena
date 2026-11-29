@@ -9,6 +9,11 @@ let monTimer = null;
 let monData = null;
 
 // ---------- Kirish ----------
+// Telegram botdan kelgan bir martalik havola: /admin#t=<token>
+if (location.hash.startsWith('#t=')) {
+  sessionStorage.setItem('arena_admin', location.hash.slice(3));
+  history.replaceState(null, '', location.pathname);
+}
 async function boot() {
   if (sessionStorage.getItem('arena_admin')) {
     try { await api('/api/admin/check'); return showAdmin(); } catch (_) { sessionStorage.removeItem('arena_admin'); }

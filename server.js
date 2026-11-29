@@ -10,6 +10,8 @@ const users = require('./lib/users');
 const practice = require('./lib/practice');
 const telegram = require('./lib/telegram');
 const tournament = require('./lib/tournament');
+const adminAuth = require('./lib/adminauth');
+const { validateQuestion } = require('./lib/questions');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -23,12 +25,10 @@ const db = () => store.db;
 const { httpErr } = engine;
 
 // ---------- Admin sessiyalari ----------
-const adminTokens = new Map(); // token -> expiresAt
 function requireAdmin(req) {
   const h = req.headers.authorization || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
-  const exp = adminTokens.get(t);
-  if (!exp || exp < Date.now()) throw httpErr(401, 'Admin sifatida kiring');
+  if (!adminAuth.valid(t)) throw httpErr(401, 'Admin sifatida kiring');
 }
 function safeEqual(a, b) {
   const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
@@ -57,17 +57,6 @@ function readBody(req) {
   });
 }
 const str = (v, max = 500) => String(v ?? '').trim().slice(0, max);
-
-function validateQuestion(b) {
-  const text = str(b.text, 1000);
-  const options = Array.isArray(b.options) ? b.options.map((o) => str(o, 300)) : [];
-  const correct = Number(b.correct);
-  if (!text) throw httpErr(400, 'Savol matnini kiriting');
-  if (options.length !== 4 || options.some((o) => !o)) throw httpErr(400, '4 ta variantning hammasini kiriting');
-  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) throw httpErr(400, 'Variantlar bir-biridan farq qilishi kerak');
-  if (!Number.isInteger(correct) || correct < 0 || correct > 3) throw httpErr(400, 'To‘g‘ri javobni belgilang');
-  return { text, options, correct };
-}
 
 function validateCompetition(b) {
   const name = str(b.name, 120);
@@ -291,9 +280,7 @@ route('POST', '/api/duel/:id/answer', async ({ req, params }) => {
 route('POST', '/api/admin/login', async ({ req }) => {
   const b = await readBody(req);
   if (!safeEqual(b.password || '', ADMIN_PASSWORD)) throw httpErr(401, 'Parol noto‘g‘ri');
-  const t = crypto.randomBytes(24).toString('hex');
-  adminTokens.set(t, Date.now() + 12 * 3600 * 1000);
-  return { token: t };
+  return { token: adminAuth.issue() };
 });
 route('GET', '/api/admin/check', ({ req }) => { requireAdmin(req); return { ok: true }; });
 
@@ -321,6 +308,7 @@ route('PUT', '/api/admin/subjects/:id', async ({ req, params }) => {
 route('DELETE', '/api/admin/subjects/:id', ({ req, params }) => {
   requireAdmin(req);
   if (db().competitions.some((c) => c.subjectId === params.id)) throw httpErr(400, 'Bu fan musobaqada ishlatilmoqda. Avval musobaqani o‘chiring.');
+  if (db().tournaments.some((t) => t.subjectId === params.id && t.state !== 'finished')) throw httpErr(400, 'Bu fan turnirda ishlatilmoqda. Avval turnirni o‘chiring.');
   db().subjects = db().subjects.filter((s) => s.id !== params.id);
   db().questions = db().questions.filter((q) => q.subjectId !== params.id);
   store.save();

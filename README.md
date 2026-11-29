@@ -38,6 +38,8 @@ Server kompyuteri va o‘quvchilar kompyuterlari **bir tarmoqda** (Wi-Fi yoki LA
 | `DATA_DIR` | `./data` | Ma’lumotlar saqlanadigan papka |
 | `BOT_TOKEN` | — | Telegram bot tokeni (@BotFather) — Mini App uchun |
 | `WEBAPP_URL` | — | Saytning **https://** manzili (Telegram faqat HTTPS ochadi) |
+| `ADMIN_IDS` | — | Bosh adminlarning Telegram ID'lari, vergul bilan: `123456789,987654321` |
+| `REPORT_HOUR` | `20` | Kunlik hisobot soati (Toshkent vaqti, 0–23) |
 
 Windows (PowerShell):
 ```powershell
@@ -63,6 +65,42 @@ docker build -t arena . && docker run -p 3000:3000 -e ADMIN_PASSWORD=MaxfiyParol
 4. Botga `/start` yozing — “Ilovani ochish” tugmasi va menyu tugmasi chiqadi.
 
 Mini App ichida foydalanuvchi **avtomatik kiradi** (ism Telegram’dan olinadi). Telegram yuborgan `initData` serverda bot tokeni bilan **imzo orqali tekshiriladi** — boshqa birovning nomidan kirib bo‘lmaydi. Oddiy brauzerda esa foydalanuvchi ismini kiritadi (mehmon akkaunt, shu qurilmada saqlanadi). `BOT_TOKEN` berilmasa, sayt Telegram’siz odatdagidek ishlaydi (lokal tarmoqda internetsiz ham).
+
+## Telegram orqali boshqaruv (adminlar)
+
+Bot ichida o‘qituvchi/admin uchun to‘liq boshqaruv paneli bor — kompyuter shart emas.
+
+**Bosh adminni sozlash:**
+1. Botga `/myid` yozing — bot Telegram ID’ingizni aytadi (masalan `123456789`).
+2. Serverda `ADMIN_IDS=123456789` qilib qo‘ying (bir nechta bo‘lsa vergul bilan) va serverni qayta ishga tushiring.
+3. Botga `/admin` yozing — admin menyusi ochiladi.
+
+**Rollar:**
+- 👑 **Bosh admin** (`ADMIN_IDS` dagilar) — hamma narsa + yangi adminlarni tasdiqlash/olib tashlash.
+- 🛠 **Admin** — bosh admin tasdiqlagan foydalanuvchi: savol, fan, turnir, arena boshqaruvi, hisobotlar.
+
+**Yangi admin qo‘shish:** u botga `/adminlik` yozadi → bosh adminga “✅ Tasdiqlash / ❌ Rad etish” tugmali xabar keladi → tasdiqlansa, yangi adminga xabar boradi. Adminlarni olib tashlash: menyu → 👥 Adminlar.
+
+**Avtomatik xabarlar (har bir admin 🔔 Sozlamalar’da o‘chirib qo‘yishi mumkin):**
+- 👤 har bir **yangi foydalanuvchi** ro‘yxatdan o‘tganda (ismi, Telegram yoki veb orqali, jami soni);
+- 📋 har kuni `REPORT_HOUR` da **kunlik hisobot**: yangi foydalanuvchilar, bellashuvlar, testlar va o‘rtacha natija, yakunlangan turnirlar va arenalar g‘oliblari, eng faol foydalanuvchi, top-5 reyting;
+- 🏆 turnir yakunlanganda — champion.
+
+**Admin menyusi (`/admin`):**
+
+| Tugma | Nima qiladi |
+|---|---|
+| 📊 Statistika | Foydalanuvchilar, onlayn, bellashuvlar, testlar, turnirlar, arenalar, savollar soni |
+| 📋 Hisobot | Kunlik hisobotni hoziroq ko‘rish |
+| ❓ Savol qo‘shish | Fanni tanlab, savollarni matn ko‘rinishida yuborasiz (bir xabarda bir nechtasi): savollar orasida bo‘sh qator, to‘g‘ri javob oldida `*` |
+| 📚 Fanlar | Fanlar ro‘yxati, yangi fan qo‘shish, fanni o‘chirish (tasdiqlash bilan) |
+| 🏆 Turnirlar | Ro‘yxat, holati, joriy juftliklar; yangi turnir (fan → hajm → nom); boshlash; havola |
+| 🏟 Arenalar | Ro‘yxat va top-10; tezkor arena (fan → 30/60/90/120 daqiqa → nom, darhol boshlanadi); boshlash/yakunlash |
+| 🔔 Sozlamalar | Yangi foydalanuvchi xabarlari va kunlik hisobotni yoqish/o‘chirish |
+| 👥 Adminlar | Adminlar ro‘yxati, so‘rovlar, olib tashlash (bosh admin) |
+| 🔐 Veb admin panel | Parolsiz kirish havolasi (30 daqiqa amal qiladi) |
+
+Qisqa buyruqlar: `/stats`, `/hisobot`, `/bekor` (boshlangan amalni bekor qilish), `/myid`, `/adminlik`.
 
 ## Render.com’ga joylash (deploy)
 
@@ -133,6 +171,8 @@ git push -u origin main
    | `DATA_DIR` | `/var/data` (faqat disk ulasangiz) |
    | `BOT_TOKEN` | @BotFather bergan token (ixtiyoriy) |
    | `WEBAPP_URL` | 3-qadamda |
+   | `ADMIN_IDS` | sizning Telegram ID’ingiz (3-qadamda, botga `/myid` yozib bilasiz) |
+   | `REPORT_HOUR` | `20` (kunlik hisobot soati, ixtiyoriy) |
 
    `PORT` ni qo‘shmang — Render uni o‘zi beradi, server shuni o‘qiydi.
 4. Starter tarifda: **Advanced** → **Add Disk** → Mount Path: `/var/data`, hajmi: `1 GB`. (`DATA_DIR` ham `/var/data` bo‘lishi shart, aks holda ma’lumot diskka emas, vaqtinchalik papkaga yoziladi.)
@@ -147,6 +187,7 @@ git push -u origin main
    Telegram bot:  @sizning_bot  →  https://easylearn.onrender.com
    ```
 4. Botga `/start` yozing — “🚀 Ilovani ochish” tugmasi chiqadi. Chat pastidagi menyu tugmasi ham ilovani ochadi.
+5. Botga `/myid` yozing, chiqqan raqamni `ADMIN_IDS` ga qo‘ying va **Save Changes**. Endi `/admin` — admin menyusi, har kuni hisobot va yangi foydalanuvchi xabarlari keladi.
 
 Ixtiyoriy: @BotFather’da `/newapp` orqali Mini App’ni ham ro‘yxatdan o‘tkazsangiz, `t.me/sizning_bot/app` ko‘rinishidagi to‘g‘ridan-to‘g‘ri havola olasiz (URL sifatida yana shu `WEBAPP_URL` ni bering).
 
@@ -238,12 +279,17 @@ arena/
 │   ├── users.js         foydalanuvchilar, Telegram initData tekshiruvi, reyting
 │   ├── practice.js      mustaqil testlar
 │   ├── tournament.js    pley-off turnir (jadval, bye, g'olibni o'tkazish)
-│   ├── telegram.js      Telegram bot (/start → Mini App tugmasi)
+│   ├── telegram.js      Telegram bot: /start → Mini App tugmasi, yangilanishlarni qabul qilish
+│   ├── botadmin.js      Telegram admin paneli: adminlar, hisobot, savol/turnir/arena boshqaruvi
+│   ├── questions.js     savollarni tekshirish va matndan import
+│   ├── adminauth.js     veb admin sessiyalari
+│   ├── events.js        modullar orasidagi hodisalar
 │   ├── store.js         JSON faylga saqlash (data/db.json)
 │   └── seed-data.js     boshlang‘ich 100 ta savol
 ├── public/              frontend (HTML, CSS, JS)
 ├── render.yaml          Render.com uchun tayyor sozlama (Blueprint)
-├── test/simulate.js     avtomatik sinov (arena, duel, 1v1, testlar, Telegram imzosi): npm test
+├── test/simulate.js     avtomatik sinov (arena, duel, 1v1, testlar, turnir, Telegram imzosi): npm test
+├── test/bot.js          Telegram admin botining sinovi (soxta Telegram API bilan)
 └── data/db.json         ma’lumotlar (birinchi ishga tushganda yaratiladi)
 ```
 
