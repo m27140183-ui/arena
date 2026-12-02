@@ -8,7 +8,8 @@ const os = require('os');
 const PORT = 3999;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arena-test-'));
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, DATA_DIR: dataDir, ADMIN_PASSWORD: 'test', BOT_TOKEN: '' }, stdio: ['ignore', 'pipe', 'inherit'],
+  // DATABASE_URL: '' — sinov hech qachon haqiqiy bazaga (.env.local) ulanmasin, vaqtinchalik faylda ishlaydi
+  env: { ...process.env, PORT, DATA_DIR: dataDir, ADMIN_PASSWORD: 'test', BOT_TOKEN: '', DATABASE_URL: '' }, stdio: ['ignore', 'pipe', 'inherit'],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

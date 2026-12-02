@@ -121,7 +121,9 @@ const NAV = [
   ['/#arenas', 'Arena', 'arena', '🏟'],
   ['/tournament', 'Turnirlar', 'tournament', '🏆', true], // faqat kompyuter menyusida (mobil: Arena ichida)
   ['/tests', 'Testlar', 'tests', '📝'],
-  ['/rating', 'Reyting', 'rating', '🏆'],
+  ['/games', 'O‘yinlar', 'games', '🎮'],
+  ['/users', 'A’zolar', 'users', '👥'],
+  ['/rating', 'Reyting', 'rating', '📈', true],
   ['/profile', 'Profil', 'profile', '👤'],
 ];
 function topbar(active) {
@@ -215,7 +217,7 @@ async function renderUserChip() {
   if (!el) return;
   const u = await loadUser();
   if (!u) { el.innerHTML = `<a class="btn sm" href="#" id="loginBtn">Kirish</a>`; $('#loginBtn').onclick = (e) => { e.preventDefault(); askName(); }; return; }
-  el.innerHTML = `<a class="uchip" href="/profile" title="Profil">${avatar(u)}<span class="r">${u.rating}</span><span class="c"><i class="coin"></i> ${u.coins}</span></a>`;
+  el.innerHTML = `<a class="uchip" href="/profile" title="Profil">${avatar(u)}<span class="r">${u.rating}</span><span class="s" title="Kunlik streak">🔥${u.streak || 0}</span><span class="c"><i class="coin"></i> ${u.coins}</span></a>`;
 }
 
 // Qayta ulanuvchi SSE

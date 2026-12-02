@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Mini O‘yinlar — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap" style="max-width:960px">
+    <div class="row between" style="margin-bottom:14px">
+      <div>
+        <div class="eyebrow">Aqliy mashq va dam olish</div>
+        <h2 style="margin:4px 0 0">🎮 Mini O‘yinlar</h2>
+      </div>
+      <a class="btn sm" href="/rating">📈 Shaxmat reytingi</a>
+    </div>
+
+    <div class="tabs" id="gTabs">
+      <button type="button" class="tab active" data-g="chess">♟ Shaxmat</button>
+      <button type="button" class="tab" data-g="g2048">🔢 2048</button>
+      <button type="button" class="tab" data-g="tetris">🧱 Tetris</button>
+      <button type="button" class="tab" data-g="flappy">🐤 Flappy Bird</button>
+      <button type="button" class="tab" data-g="geodash">🔺 Geometry Dash</button>
+      <button type="button" class="tab" data-g="math">⚡ Tez Hisob</button>
+    </div>
+
+    <!-- SHAXMAT -->
+    <section id="sec-chess">
+      <div class="card" style="padding:16px">
+        <div class="row between" style="margin-bottom:12px">
+          <div class="seg" id="cMode">
+            <button type="button" data-m="bot" class="on">🤖 Botga qarshi</button>
+            <button type="button" data-m="pvp">👥 2 o‘yinchi</button>
+          </div>
+          <div class="seg" id="cLvl">
+            <button type="button" data-l="easy">Oson</button>
+            <button type="button" data-l="medium" class="on">O‘rta</button>
+            <button type="button" data-l="hard">Qiyin</button>
+          </div>
+        </div>
+
+        <div class="chess-wrap">
+          <div>
+            <div class="row between small" style="margin-bottom:6px">
+              <span id="topCap" class="muted"></span>
+              <span id="cStatus" class="badge">Oqlar navbati</span>
+            </div>
+            <div class="chess-board" id="board"></div>
+            <div class="row between small" style="margin-top:6px">
+              <span id="botCap" class="muted"></span>
+            </div>
+          </div>
+
+          <div style="display:grid;gap:12px">
+            <div class="card flat" style="padding:14px;margin:0">
+              <div class="row between" style="margin-bottom:8px">
+                <b id="cTitle">Oqlar (Siz) vs Qoralar (Bot)</b>
+                <span class="faint small" id="cReward">G‘alaba: +6 <i class="coin"></i></span>
+              </div>
+              <div class="row">
+                <button class="btn sm primary" id="cNew" type="button">🔄 Yangi o‘yin</button>
+                <button class="btn sm" id="cUndo" type="button">↩ Orqaga</button>
+                <button class="btn sm" id="cFlip" type="button">⇅ Aylantirish</button>
+              </div>
+            </div>
+            <div>
+              <div class="small muted" style="margin-bottom:6px">Yurishlar tarixi</div>
+              <div class="moves-box" id="cMoves"><span class="muted">Hali yurish yo‘q</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2048 -->
+    <section id="sec-g2048" class="hidden">
+      <div class="card" id="box2048"></div>
+    </section>
+
+    <!-- TETRIS -->
+    <section id="sec-tetris" class="hidden">
+      <div class="card" id="boxTetris"></div>
+    </section>
+
+    <!-- FLAPPY BIRD -->
+    <section id="sec-flappy" class="hidden">
+      <div class="card" id="boxFlappy"></div>
+    </section>
+
+    <!-- GEOMETRY DASH -->
+    <section id="sec-geodash" class="hidden">
+      <div class="card" id="boxGeoDash"></div>
+    </section>
+
+    <!-- TEZ HISOB -->
+    <section id="sec-math" class="hidden">
+      <div class="card center" style="max-width:520px;margin:0 auto;padding:28px 20px" id="mathBox">
+        <div style="font-size:44px">🔢</div>
+        <h3>Tez Hisob (60 soniya)</h3>
+        <p class="muted">60 soniya ichida iloji boricha ko‘proq misol yeching. 15+ to‘g‘ri javob uchun <b>+3 <i class="coin"></i></b> beriladi!</p>
+        <button class="btn primary lg" id="mathStart" type="button">▶ Boshlash</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/chess.js"></script>
+  <script src="/js/minigames.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('games');
+    loadUser();
+
+    let inited = {};
+    $$('#gTabs .tab').forEach((b) => b.onclick = () => {
+      const g = b.dataset.g;
+      $$('#gTabs .tab').forEach((x) => x.classList.toggle('active', x === b));
+      ['chess', 'g2048', 'tetris', 'flappy', 'geodash', 'math'].forEach((k) => {
+        $('#sec-' + k).classList.toggle('hidden', k !== g);
+      });
+      if (g === 'g2048' && !inited.g2048) { inited.g2048 = true; MiniGames.init2048($('#box2048')); }
+      if (g === 'tetris' && !inited.tetris) { inited.tetris = true; MiniGames.initTetris($('#boxTetris')); }
+      if (g === 'flappy' && !inited.flappy) { inited.flappy = true; MiniGames.initFlappy($('#boxFlappy')); }
+      if (g === 'geodash' && !inited.geodash) { inited.geodash = true; MiniGames.initGeoDash($('#boxGeoDash')); }
+    });
+
+    // ---------- SHAXMAT UI ----------
+    const CE = window.ChessEngine;
+    let game = CE.createGame();
+    let undoStack = [];
+    let selected = null;
+    let legal = [];
+    let mode = 'bot';
+    let level = 'medium';
+    let flipped = false;
+    let botBusy = false;
+    let gameRecorded = false;
+
+    function updateRewardLabel() {
+      const c = level === 'hard' ? 10 : level === 'medium' ? 6 : 4;
+      $('#cTitle').textContent = mode === 'bot' ? 'Oqlar (Siz) vs Qoralar (Bot)' : '2 o‘yinchi (Oqlar vs Qoralar)';
+      $('#cReward').innerHTML = mode === 'bot' ? `G‘alaba: +${c} <i class="coin"></i>` : 'Do‘stona o‘yin';
+      $('#cLvl').classList.toggle('hidden', mode !== 'bot');
+    }
+
+    function resetChess() {
+      game = CE.createGame();
+      undoStack = [];
+      selected = null;
+      legal = CE.legalMoves(game);
+      botBusy = false;
+      gameRecorded = false;
+      updateRewardLabel();
+      renderBoard();
+    }
+
+    async function finishChess(status) {
+      if (gameRecorded || mode !== 'bot') return;
+      gameRecorded = true;
+      const u = await loadUser();
+      if (!u) return;
+      const outcome = status.winner === 'w' ? 'win' : status.winner === 'b' ? 'loss' : 'draw';
+      try {
+        const res = await api('/api/games/result', { body: { game: 'chess', outcome, level } });
+        setUser(res.user);
+        if (res.coins) toast(`${outcome === 'win' ? 'G‘alaba!' : 'Durang!'} +${res.coins} tanga, Shaxmat reyting: ${signed(res.ratingDelta)}`);
+      } catch (_) {}
+    }
+
+    function renderBoard() {
+      const status = CE.gameStatus(game);
+      const last = game.history[game.history.length - 1];
+      const chkKing = status.check ? CE.findKing(game.board, game.turn) : null;
+      const selMoves = selected ? legal.filter((m) => m.fr === selected[0] && m.fc === selected[1]) : [];
+
+      let html = '';
+      for (let i = 0; i < 64; i++) {
+        const rr = Math.floor(i / 8), cc = i % 8;
+        const r = flipped ? 7 - rr : rr;
+        const c = flipped ? 7 - cc : cc;
+        const p = game.board[r][c];
+        const light = (r + c) % 2 === 0;
+        const cls = ['sq', light ? 'light' : 'dark'];
+        if (selected && selected[0] === r && selected[1] === c) cls.push('sel');
+        if (last && ((last.fr === r && last.fc === c) || (last.tr === r && last.tc === c))) cls.push('last');
+        if (chkKing && chkKing[0] === r && chkKing[1] === c) cls.push('check');
+        const mv = selMoves.find((m) => m.tr === r && m.tc === c);
+        if (mv) cls.push(mv.cap ? 'cap' : 'move');
+        const pieceHtml = p ? `<span class="${CE.isWhite(p) ? 'piece-w' : 'piece-b'}">${CE.GLYPH[p]}</span>` : '';
+        html += `<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${pieceHtml}</div>`;
+      }
+      $('#board').innerHTML = html;
+
+      $$('#board .sq').forEach((el) => el.onclick = () => onSquareClick(Number(el.dataset.r), Number(el.dataset.c)));
+
+      const sb = $('#cStatus');
+      if (status.over) {
+        if (status.winner === 'draw') { sb.className = 'badge'; sb.textContent = '🤝 Durang (Pat)'; }
+        else { sb.className = 'badge ' + (status.winner === 'w' ? 'active' : 'finished'); sb.textContent = `🏆 Mot! ${status.winner === 'w' ? 'Oqlar' : 'Qoralar'} yutdi`; }
+        finishChess(status);
+      } else {
+        sb.className = 'badge ' + (status.check ? 'finished' : 'upcoming');
+        sb.textContent = (status.check ? '⚠ Shoh! · ' : '') + (game.turn === 'w' ? 'Oqlar navbati' : (mode === 'bot' && botBusy ? '🤖 Bot o‘ylamoqda…' : 'Qoralar navbati'));
+      }
+
+      $('#topCap').textContent = game.captured.b.map((p) => CE.GLYPH[p]).join('');
+      $('#botCap').textContent = game.captured.w.map((p) => CE.GLYPH[p]).join('');
+
+      if (!game.history.length) {
+        $('#cMoves').innerHTML = '<span class="muted">Hali yurish yo‘q</span>';
+      } else {
+        const rows = [];
+        for (let i = 0; i < game.history.length; i += 2) {
+          const w = game.history[i];
+          const b = game.history[i + 1];
+          rows.push(`<div><span class="faint">${i / 2 + 1}.</span> <b>${esc(w.notation)}</b></div><div>${b ? `<b>${esc(b.notation)}</b>` : ''}</div>`);
+        }
+        $('#cMoves').innerHTML = rows.join('');
+        $('#cMoves').scrollTop = $('#cMoves').scrollHeight;
+      }
+    }
+
+    function onSquareClick(r, c) {
+      if (botBusy) return;
+      const status = CE.gameStatus(game);
+      if (status.over) return;
+      if (mode === 'bot' && game.turn !== 'w') return;
+
+      if (selected) {
+        const mv = legal.find((m) => m.fr === selected[0] && m.fc === selected[1] && m.tr === r && m.tc === c);
+        if (mv) {
+          undoStack.push(CE.cloneState(game));
+          game = CE.applyMove(game, mv, 'q');
+          selected = null;
+          legal = CE.legalMoves(game);
+          haptic('light');
+          renderBoard();
+          if (mode === 'bot' && !CE.gameStatus(game).over && game.turn === 'b') {
+            botBusy = true;
+            renderBoard();
+            setTimeout(() => {
+              const bm = CE.bestBotMove(game, level);
+              if (bm) {
+                game = CE.applyMove(game, bm, 'q');
+                legal = CE.legalMoves(game);
+              }
+              botBusy = false;
+              renderBoard();
+            }, 220);
+          }
+          return;
+        }
+      }
+      const p = game.board[r][c];
+      if (p && CE.colorOf(p) === game.turn) {
+        selected = [r, c];
+      } else {
+        selected = null;
+      }
+      renderBoard();
+    }
+
+    $$('#cMode button').forEach((b) => b.onclick = () => {
+      mode = b.dataset.m;
+      $$('#cMode button').forEach((x) => x.classList.toggle('on', x === b));
+      resetChess();
+    });
+    $$('#cLvl button').forEach((b) => b.onclick = () => {
+      level = b.dataset.l;
+      $$('#cLvl button').forEach((x) => x.classList.toggle('on', x === b));
+      resetChess();
+    });
+    $('#cNew').onclick = resetChess;
+    $('#cFlip').onclick = () => { flipped = !flipped; renderBoard(); };
+    $('#cUndo').onclick = () => {
+      if (botBusy || !undoStack.length) return;
+      game = undoStack.pop();
+      selected = null;
+      legal = CE.legalMoves(game);
+      renderBoard();
+    };
+    resetChess();
+
+    // ---------- TEZ HISOB ----------
+    let mTimer = null;
+    function startMath() {
+      let score = 0, total = 0, sec = 60, curAns = 0;
+      const box = $('#mathBox');
+      const nextQ = () => {
+        const ops = ['+', '-', '×'];
+        const op = ops[Math.floor(Math.random() * ops.length)];
+        let a = Math.floor(Math.random() * 25) + 3;
+        let b = Math.floor(Math.random() * 19) + 2;
+        if (op === '-' && b > a) [a, b] = [b, a];
+        if (op === '×') { a = Math.floor(Math.random() * 12) + 2; b = Math.floor(Math.random() * 12) + 2; }
+        curAns = op === '+' ? a + b : op === '-' ? a - b : a * b;
+        const choices = new Set([curAns]);
+        while (choices.size < 4) {
+          const delta = (Math.floor(Math.random() * 11) - 5) || 2;
+          if (curAns + delta >= 0) choices.add(curAns + delta);
+        }
+        const arr = Array.from(choices).sort(() => Math.random() - 0.5);
+        box.innerHTML = `
+          <div class="row between" style="margin-bottom:14px">
+            <span class="badge active">⏱ <b id="mSec">${sec}</b> s</span>
+            <span class="badge gold">✅ ${score} / ${total}</span>
+          </div>
+          <div style="font-size:38px;font-weight:900;margin:14px 0">${a} ${op} ${b} = ?</div>
+          <div class="options" style="margin-top:16px">${arr.map((v) => `<button class="opt" type="button" data-v="${v}">${v}</button>`).join('')}</div>`;
+        $$('[data-v]', box).forEach((btn) => btn.onclick = () => {
+          total++;
+          if (Number(btn.dataset.v) === curAns) { score++; haptic('light'); }
+          else haptic('error');
+          nextQ();
+        });
+      };
+      nextQ();
+      clearInterval(mTimer);
+      mTimer = setInterval(async () => {
+        sec--;
+        const sEl = $('#mSec');
+        if (sEl) sEl.textContent = sec;
+        if (sec <= 0) {
+          clearInterval(mTimer);
+          const won = score >= 15;
+          let extra = '';
+          if (won && currentUser) {
+            try {
+              const r = await api('/api/games/result', { body: { game: 'math', outcome: 'win' } });
+              setUser(r.user);
+              if (r.coins) extra = `<div class="gain">+${r.coins} <i class="coin"></i></div>`;
+            } catch (_) {}
+          }
+          box.innerHTML = `<div style="font-size:44px">${won ? '🏆' : '⏱'}</div>
+            <h3>Vaqt tugadi!</h3>
+            <p class="muted">Natija: <b>${score}</b> ta to‘g‘ri (${total} tadan)</p>
+            ${extra}
+            <button class="btn primary lg" id="mathAgain" type="button" style="margin-top:14px">🔄 Qayta o‘ynash</button>`;
+          $('#mathAgain').onclick = startMath;
+        }
+      }, 1000);
+    }
+    $('#mathStart').onclick = startMath;
+  </script>
+</body>
+</html>

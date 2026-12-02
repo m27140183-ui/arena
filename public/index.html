@@ -11,18 +11,49 @@
 <body>
   <div id="top"></div>
   <main class="wrap">
-    <section class="home-hero">
-      <span class="accent-bar"></span>
-      <div class="eyebrow" id="hello">Bilim — raqib oldida sinaladi</div>
-      <h1><span class="wordmark">EasyLearn</span></h1>
-      <p>Boshqa o‘quvchilar bilan real vaqtda bellashing, arena turnirlarida qatnashing va testlar bilan o‘zingizni sinang.</p>
-      <div class="row">
-        <a class="btn primary lg" href="/challenge">⚔ Bellashuvni boshlash</a>
-        <a class="btn lg" href="/tests">📝 Test ishlash</a>
-      </div>
-    </section>
+    <div id="annBox"></div>
 
-    <div class="modes" style="margin-top:16px">
+    <div class="grid two" style="align-items:start">
+      <div class="card" style="margin:0">
+        <div class="row between" style="margin-bottom:10px">
+          <div>
+            <div class="eyebrow">Kunlik faollik</div>
+            <h3 style="margin:4px 0 0">🔥 Kunlik streak</h3>
+          </div>
+          <span class="streak-pill" id="streakPill">🔥 0 kun</span>
+        </div>
+        <p class="muted small" id="streakDesc" style="margin:0 0 14px">Har kuni ilovaga kiring, bellashing yoki test ishlang — streak uzilmasin!</p>
+        <div class="stat-row" style="margin-bottom:14px">
+          <div class="chip"><small>Joriy streak</small><b id="stCur" style="color:#ffb366">0 kun</b></div>
+          <div class="chip"><small>Eng yaxshi</small><b id="stBest">0 kun</b></div>
+          <div class="chip"><small>Tangalar</small><b id="stCoins"><i class="coin"></i> 0</b></div>
+        </div>
+        <div class="row">
+          <a class="btn primary" href="/challenge">⚔ Bellashuv</a>
+          <a class="btn" href="/tests">📝 Test ishlash</a>
+          <a class="btn" href="/games">♟ Shaxmat</a>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0">
+        <div class="cal-head">
+          <h3 style="margin:0" id="calTitle">📅 Kalendar</h3>
+          <div class="row" style="gap:6px">
+            <button class="btn sm" id="calPrev" type="button">‹</button>
+            <button class="btn sm" id="calNext" type="button">›</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><i style="background:#ffb366"></i> Faol kun</span>
+          <span><i style="background:var(--cyan)"></i> Arena / Tadbir</span>
+          <span><i style="background:var(--gold)"></i> Bugun</span>
+        </div>
+        <div id="calInfo" class="muted small" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="modes" style="margin-top:18px">
       <a class="mode m-battle" href="/challenge">
         <span class="mi">⚔</span>
         <h3>Bellashuv 1v1</h3>
@@ -47,10 +78,22 @@
         <p>Fan tanlang, savollarni yeching va xatolaringizni ko‘rib chiqing.</p>
         <span class="go">Testni boshlash →</span>
       </a>
+      <a class="mode m-games" href="/games">
+        <span class="mi">🎮</span>
+        <h3>Mini O‘yinlar</h3>
+        <p>Shaxmat va tezkor aqliy o‘yinlar bilan dam oling va tanga yig‘ing.</p>
+        <span class="go">O‘ynash →</span>
+      </a>
+      <a class="mode m-users" href="/users">
+        <span class="mi">👥</span>
+        <h3>Foydalanuvchilar</h3>
+        <p>Barcha ishtirokchilarni qidiring, profillar va ijtimoiy tarmoqlarni ko‘ring.</p>
+        <span class="go">A’zolar →</span>
+      </a>
       <a class="mode m-rating" href="/rating">
         <span class="mi">📈</span>
         <h3>Reyting</h3>
-        <p>Eng kuchli bellashuvchilar ro‘yxati va sizning o‘rningiz.</p>
+        <p>Bellashuvlar va shaxmat bo‘yicha eng kuchli o‘yinchilar ro‘yxati.</p>
         <span class="go">Reytingni ko‘rish →</span>
       </a>
     </div>
@@ -83,12 +126,83 @@
   <script src="/js/common.js"></script>
   <script>
     $('#top').innerHTML = topbar('home');
-    loadUser().then((u) => { if (u) $('#hello').textContent = `Salom, ${u.name.split(' ')[0]}!`; });
+    let calDate = new Date();
+    let activeDays = new Set();
+    let eventDays = new Map();
+
+    const MONTHS_UZ = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+    const DOW_UZ = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+
+    function renderCalendar() {
+      const y = calDate.getFullYear(), m = calDate.getMonth();
+      $('#calTitle').textContent = `📅 ${MONTHS_UZ[m]} ${y}`;
+      const first = new Date(y, m, 1);
+      const startDow = (first.getDay() + 6) % 7; // Monday = 0
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      let html = DOW_UZ.map((d) => `<div class="cal-dow">${d}</div>`).join('');
+      for (let i = 0; i < startDow; i++) html += '<div class="cal-day empty"></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const cls = ['cal-day'];
+        if (key === todayKey) cls.push('today');
+        if (activeDays.has(key)) cls.push('active');
+        const evs = eventDays.get(key);
+        if (evs && evs.length) cls.push('event');
+        html += `<div class="${cls.join(' ')}" data-day="${key}">${d}${evs && evs.length ? '<span class="dot-ev"></span>' : ''}</div>`;
+      }
+      $('#calGrid').innerHTML = html;
+      $$('#calGrid [data-day]').forEach((el) => {
+        el.onclick = () => {
+          const evs = eventDays.get(el.dataset.day);
+          $('#calInfo').innerHTML = evs && evs.length
+            ? `<b>${el.dataset.day}:</b> ${evs.map((e) => esc(e)).join(', ')}`
+            : (activeDays.has(el.dataset.day) ? `<b>${el.dataset.day}:</b> 🔥 Faol kun` : `<b>${el.dataset.day}:</b> Tadbirlar yo‘q`);
+        };
+      });
+    }
+    $('#calPrev').onclick = () => { calDate = new Date(calDate.getFullYear(), calDate.getMonth() - 1, 1); renderCalendar(); };
+    $('#calNext').onclick = () => { calDate = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1); renderCalendar(); };
+    renderCalendar();
+
+    loadUser().then((u) => {
+      if (!u) return;
+      const st = u.streak || 0;
+      $('#streakPill').textContent = `🔥 ${st} kun`;
+      $('#stCur').textContent = `${st} kun`;
+      $('#stBest').textContent = `${u.bestStreak || 0} kun`;
+      $('#stCoins').innerHTML = `<i class="coin"></i> ${u.coins || 0}`;
+      activeDays = new Set(u.activeDays || []);
+      renderCalendar();
+    });
+
+    api('/api/config').then((cfg) => {
+      if (cfg && cfg.announcement && localStorage.getItem('el_ann_seen') !== cfg.announcement.id) {
+        $('#annBox').innerHTML = `<div class="ann-banner">
+          <div><b>📢 Yangilik:</b> ${esc(cfg.announcement.text)}</div>
+          <button class="btn sm ghost" id="annClose" type="button">✕</button>
+        </div>`;
+        $('#annClose').onclick = () => {
+          localStorage.setItem('el_ann_seen', cfg.announcement.id);
+          $('#annBox').innerHTML = '';
+        };
+      }
+    }).catch(() => {});
 
     async function load() {
       try {
         const list = await api('/api/competitions');
         if (list[0]) syncClock(list[0].serverNow);
+        eventDays = new Map();
+        for (const c of list) {
+          const dk = String(c.startAt || '').slice(0, 10);
+          if (dk) {
+            if (!eventDays.has(dk)) eventDays.set(dk, []);
+            eventDays.get(dk).push(c.name);
+          }
+        }
+        renderCalendar();
         const live = list.filter((c) => c.status === 'active').length;
         $('#arenaGo').textContent = live ? `🔴 ${live} ta arena davom etmoqda →` : 'Arenalar →';
         if (!list.length) {

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Foydalanuvchilar — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap narrow" style="max-width:780px">
+    <div class="row between" style="margin-bottom:14px">
+      <div>
+        <div class="eyebrow">Hamjamiyat</div>
+        <h2 style="margin:4px 0 0">👥 Foydalanuvchilar</h2>
+      </div>
+      <span class="badge" id="uCount">0 ta</span>
+    </div>
+
+    <div class="card" style="padding:14px;margin-bottom:14px">
+      <input id="qIn" placeholder="🔍 Ism, ID, TG ID yoki @username orqali qidirish…" autocomplete="off" style="margin:0">
+      <div class="seg" id="sortTabs" style="margin-top:12px">
+        <button type="button" data-s="rating" class="on">⚔ Reyting</button>
+        <button type="button" data-s="coins">🪙 Tangalar</button>
+        <button type="button" data-s="streak">🔥 Faollik</button>
+        <button type="button" data-s="new">🆕 Yangilar</button>
+      </div>
+    </div>
+
+    <div id="list" class="lb"><div class="muted">Yuklanmoqda…</div></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('users');
+    let sort = 'rating';
+    let q = '';
+    let meId = null;
+    let timer = null;
+
+    loadUser().then((u) => { meId = u && u.id; load(); });
+
+    async function load() {
+      try {
+        const list = await api(`/api/users?sort=${encodeURIComponent(sort)}&q=${encodeURIComponent(q)}&limit=150`);
+        $('#uCount').textContent = `${list.length} ta`;
+        $('#list').innerHTML = list.map((u, idx) => {
+          const pos = idx + 1;
+          const soc = [];
+          if (u.socials && u.socials.telegram) soc.push(`✈ @${esc(u.socials.telegram)}`);
+          if (u.socials && u.socials.instagram) soc.push(`📸 @${esc(u.socials.instagram)}`);
+          const rightVal = sort === 'coins' ? `${u.coins}<small>tanga</small>`
+            : sort === 'streak' ? `🔥 ${u.streak}<small>kun</small>`
+            : `${u.rating}<small>reyting</small>`;
+          return `<div class="lb-row user-row ${u.id === meId ? 'me' : ''}" onclick="location.href='/profile?id=${encodeURIComponent(u.id)}'">
+            <span class="pos p${pos <= 3 ? pos : ''}">${pos <= 3 ? ['🥇', '🥈', '🥉'][pos - 1] : pos}</span>
+            ${avatar(u)}
+            <span class="who">
+              <b>${esc(u.name)}${u.id === meId ? ' <span class="badge gold">Siz</span>' : ''}</b>
+              <small>🔥 ${u.streak || 0} kun · <i class="coin"></i> ${u.coins}${soc.length ? ' · ' + soc.join(' · ') : ''}</small>
+            </span>
+            <span class="rt">${rightVal}</span>
+          </div>`;
+        }).join('') || '<div class="card muted center">Foydalanuvchi topilmadi.</div>';
+      } catch (e) {
+        $('#list').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+      }
+    }
+
+    $('#qIn').oninput = (e) => {
+      q = e.target.value.trim();
+      clearTimeout(timer);
+      timer = setTimeout(load, 220);
+    };
+    $$('#sortTabs button').forEach((b) => b.onclick = () => {
+      sort = b.dataset.s;
+      $$('#sortTabs button').forEach((x) => x.classList.toggle('on', x === b));
+      load();
+    });
+  </script>
+</body>
+</html>

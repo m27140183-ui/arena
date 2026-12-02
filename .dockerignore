@@ -1,0 +1,7 @@
+node_modules
+.env
+.env.local
+.neon
+data
+.git
+.claude

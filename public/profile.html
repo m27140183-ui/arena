@@ -16,21 +16,75 @@
 
   <script src="/js/common.js"></script>
   <script>
-    $('#top').innerHTML = topbar('profile');
+    const viewId = new URLSearchParams(location.search).get('id');
+    $('#top').innerHTML = topbar(viewId ? 'users' : 'profile');
     const COINS_PER_LEVEL = 50;
     let tab = 'challenges';
 
+    function socialLinksHtml(x) {
+      const s = x.socials || {};
+      const items = [];
+      if (s.telegram) items.push(`<a class="soc-btn tg" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener">✈ Telegram: @${esc(s.telegram)}</a>`);
+      if (s.instagram) items.push(`<a class="soc-btn ig" href="https://instagram.com/${esc(s.instagram)}" target="_blank" rel="noopener">📸 Instagram: @${esc(s.instagram)}</a>`);
+      return items.length ? `<div class="social-links">${items.join('')}</div>` : '';
+    }
+
+    function openSocialsModal(x, onSaved) {
+      const s = x.socials || {};
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `<form class="modal">
+        <div class="eyebrow">Profil sozlamalari</div>
+        <h3 style="margin-top:6px">🔗 Ijtimoiy tarmoqlar</h3>
+        <label>Instagram username</label>
+        <input id="igIn" maxlength="40" placeholder="Masalan: shohruhxon_uz" value="${esc(s.instagram || '')}">
+        <label>Telegram username</label>
+        <input id="tgIn" maxlength="40" placeholder="Masalan: username" value="${esc(s.telegram || '')}">
+        <label>Qisqacha ma’lumot (bio)</label>
+        <input id="bioIn" maxlength="140" placeholder="O‘zingiz haqingizda..." value="${esc(s.bio || '')}">
+        <div id="socErr"></div>
+        <div class="row" style="margin-top:16px;justify-content:flex-end">
+          <button class="btn ghost" type="button" id="socCancel">Bekor qilish</button>
+          <button class="btn primary" type="submit">Saqlash</button>
+        </div>
+      </form>`;
+      document.body.appendChild(back);
+      $('#socCancel', back).onclick = () => back.remove();
+      $('form', back).onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const u = await api('/api/profile/socials', {
+            body: { instagram: $('#igIn', back).value, telegram: $('#tgIn', back).value, bio: $('#bioIn', back).value },
+          });
+          setUser(u);
+          back.remove();
+          toast('Profil yangilandi');
+          onSaved();
+        } catch (err) {
+          $('#socErr', back).innerHTML = `<div class="error">${esc(err.message)}</div>`;
+        }
+      };
+    }
+
     (async function render() {
-      const u = await loadUser();
-      if (!u) {
-        $('#body').innerHTML = `<div class="card center" style="padding:40px 20px">
-          <div style="font-size:48px">👤</div><h2>Profil</h2>
-          <p class="muted">Reyting, tangalar va natijalaringiz saqlanishi uchun ismingizni kiriting.</p>
-          <button class="btn primary lg" id="loginBtn2">Ismni kiritish</button></div>`;
-        $('#loginBtn2').onclick = async () => { if (await askName()) render(); };
-        return;
+      const me = await loadUser();
+      const isOther = !!(viewId && (!me || me.id !== viewId));
+      let p;
+      if (isOther) {
+        try { p = await api('/api/users/' + encodeURIComponent(viewId)); }
+        catch (e) { $('#body').innerHTML = `<div class="card center"><div class="error">${esc(e.message)}</div><a class="btn" href="/users" style="margin-top:12px">⬅ Foydalanuvchilar</a></div>`; return; }
+      } else {
+        if (!me) {
+          $('#body').innerHTML = `<div class="card center" style="padding:40px 20px">
+            <div style="font-size:48px">👤</div><h2>Profil</h2>
+            <p class="muted">Reyting, tangalar va natijalaringiz saqlanishi uchun ismingizni kiriting.</p>
+            <button class="btn primary lg" id="loginBtn2">Ismni kiritish</button></div>`;
+          $('#loginBtn2').onclick = async () => { if (await askName()) render(); };
+          return;
+        }
+        p = await api('/api/profile');
       }
-      const p = await api('/api/profile');
+
       const x = p.user;
       const acc = x.testTotal ? Math.round((x.testCorrect / x.testTotal) * 100) : 0;
       const level = Math.floor(x.coins / COINS_PER_LEVEL) + 1;
@@ -38,41 +92,48 @@
       const winRate = x.played ? Math.round((x.cw / x.played) * 100) : 0;
       const ach = [
         ['⚔', 'Birinchi g‘alaba', 'Reytingli bellashuvda', x.cw >= 1],
-        ['🔥', '10 ta g‘alaba', 'Reytingli bellashuvlarda', x.cw >= 10],
+        ['🔥', '7 kunlik streak', 'Muntazam faollik', (x.bestStreak || 0) >= 7],
         ['📈', 'Reyting 1300+', 'Kuchlilar safida', x.rating >= 1300],
         ['📝', 'Birinchi test', 'Testni topshirish', x.tests >= 1],
         ['📚', '10 ta test', 'Muntazam mashq', x.tests >= 10],
         ['🎯', 'Aniqlik 80%+', 'Kamida 20 ta savolda', x.testTotal >= 20 && acc >= 80],
-        ['🤖', 'Botni yengish', 'Mashq o‘yini', p.challenges.some((c) => c.isBot && c.outcome === 'win')],
+        ['♟', 'Shaxmat g‘alabasi', 'Mini-o‘yinda g‘alaba', (x.chessWins || 0) >= 1],
         ['💰', '100 tanga', 'Tangalar yig‘ish', x.coins >= 100],
       ];
 
       $('#body').innerHTML = `
+        ${isOther ? '<div style="margin-bottom:12px"><a class="btn sm" href="/users">⬅ Foydalanuvchilar</a></div>' : ''}
         <div class="card profile-head">
           ${avatar(x, 'lg')}
           <div style="flex:1;min-width:200px">
-            <h2 style="margin:0">${esc(x.name)}</h2>
-            <div class="muted small">${x.telegram ? '✈ Telegram akkaunt' + (x.tgUsername ? ' · @' + esc(x.tgUsername) : '') : 'Mehmon akkaunt · shu qurilmada saqlanadi'}</div>
+            <div class="row" style="gap:8px">
+              <h2 style="margin:0">${esc(x.name)}</h2>
+              <span class="streak-pill" style="padding:3px 9px;font-size:12px">🔥 ${x.streak || 0} kun</span>
+            </div>
+            <div class="muted small">ID: <code>${esc(x.id)}</code>${x.tgId ? ` · TG ID: <code>${x.tgId}</code>` : ''}</div>
+            ${x.socials && x.socials.bio ? `<div class="small" style="margin-top:6px">${esc(x.socials.bio)}</div>` : ''}
+            ${socialLinksHtml(x)}
             <div class="level">
               <div class="row between small"><b>${level}-daraja</b><span class="muted">${x.coins % COINS_PER_LEVEL} / ${COINS_PER_LEVEL} <i class="coin"></i></span></div>
               <div class="bar"><i style="width:${lvlPct}%"></i></div>
             </div>
           </div>
-          <div class="row">
+          ${isOther ? '' : `<div class="row">
+            <button class="btn sm" id="socBtn">🔗 Tarmoqlar</button>
             <button class="btn sm" id="renameBtn">✏ Ism</button>
             ${x.telegram ? '' : '<button class="btn sm ghost" id="logoutBtn">Chiqish</button>'}
-          </div>
+          </div>`}
         </div>
 
         <div class="stat-row" style="margin-top:16px">
-          <div class="chip"><small>Reyting</small><b style="color:var(--gold2)">${x.rating}</b></div>
-          <div class="chip"><small>O‘rin</small><b>${x.rank ? '#' + x.rank : '—'}</b></div>
+          <div class="chip"><small>Bellashuv reytingi</small><b style="color:var(--gold2)">${x.rating}</b></div>
+          <div class="chip"><small>Bellashuv o‘rni</small><b>${x.rank ? '#' + x.rank : '—'}</b></div>
           <div class="chip"><small>G / D / M</small><b><span class="w">${x.cw}</span>/<span class="d">${x.cd}</span>/<span class="l">${x.cl}</span></b></div>
-          <div class="chip"><small>G‘alaba foizi</small><b>${winRate}%</b></div>
-          <div class="chip"><small>Testlar</small><b>${x.tests}</b></div>
-          <div class="chip"><small>Test aniqligi</small><b>${acc}%</b></div>
-          <div class="chip"><small>Bot bilan mashq</small><b>${x.practice}</b></div>
+          <div class="chip"><small>Kunlik streak</small><b style="color:#ffb366">🔥 ${x.streak || 0} kun</b></div>
+          <div class="chip"><small>Testlar</small><b>${x.tests} (${acc}%)</b></div>
+          <div class="chip"><small>Shaxmat reytingi</small><b>♟ ${x.chessRating || 1200}</b></div>
           <div class="chip"><small>Tangalar</small><b><i class="coin"></i> ${x.coins}</b></div>
+          <div class="chip"><small>G‘alaba foizi</small><b>${winRate}%</b></div>
         </div>
 
         <div class="card">
@@ -83,39 +144,42 @@
         <div class="card">
           <div class="row between" style="margin-bottom:12px">
             <h3 style="margin:0">Tarix</h3>
-            <div class="seg" id="histTabs">
+            ${isOther ? '' : `<div class="seg" id="histTabs">
               <button data-t="challenges" class="${tab === 'challenges' ? 'on' : ''}">⚔ Bellashuvlar</button>
               <button data-t="tests" class="${tab === 'tests' ? 'on' : ''}">📝 Testlar</button>
-            </div>
+            </div>`}
           </div>
           <div class="mini" id="hist"></div>
         </div>`;
 
       const renderHist = () => {
-        $('#hist').innerHTML = tab === 'challenges'
+        $('#hist').innerHTML = (isOther || tab === 'challenges')
           ? p.challenges.map((c) => `<div class="m">
               <span><b class="${c.cancelled ? '' : c.outcome === 'win' ? 'w' : c.outcome === 'loss' ? 'l' : 'd'}">${c.cancelled ? 'Bekor qilindi' : { win: 'G‘alaba', draw: 'Durang', loss: 'Mag‘lubiyat' }[c.outcome]}</b>
                 <span class="muted">· ${c.isBot ? '🤖 ' : ''}${esc(c.opponent)}</span><br><span class="faint small">${esc(c.subjectName)} · ${c.at ? fmtAgo(c.at) : ''}</span></span>
               <span>${c.cancelled ? '' : `<b>${c.myCorrect}:${c.oppCorrect}</b> ${c.rated ? `<span class="small ${c.ratingDelta > 0 ? 'w' : c.ratingDelta < 0 ? 'l' : ''}">${signed(c.ratingDelta)}</span>` : '<span class="faint small">mashq</span>'}`}</span></div>`).join('')
-            || '<div class="muted small">Hali bellashmagansiz. <a href="/challenge">Boshlash →</a></div>'
-          : p.tests.map((t) => `<div class="m">
+            || '<div class="muted small">Hali bellashuvlar yo‘q.</div>'
+          : (p.tests || []).map((t) => `<div class="m">
               <span><b>${esc(t.subjectName)}</b><br><span class="faint small">${fmtAgo(new Date(t.startedAt).toISOString())}${t.timeMs ? ' · ' + fmtDuration(t.timeMs) : ''}</span></span>
               <span class="row">${t.submitted ? `<b class="${t.correct / t.total >= 0.7 ? 'w' : t.correct / t.total < 0.4 ? 'l' : ''}">${t.correct}/${t.total}</b>` : '<span class="badge upcoming">Davom etmoqda</span>'}<a class="btn sm" href="/tests?t=${t.id}">Ochish</a></span></div>`).join('')
             || '<div class="muted small">Hali test ishlamagansiz. <a href="/tests">Boshlash →</a></div>';
       };
       renderHist();
-      $$('#histTabs [data-t]').forEach((b) => b.onclick = () => {
-        tab = b.dataset.t;
-        $$('#histTabs button').forEach((y) => y.classList.toggle('on', y === b));
-        renderHist();
-      });
-      $('#renameBtn').onclick = async () => { if (await askName('Yangi ismingizni kiriting.', x.name)) render(); };
-      const lo = $('#logoutBtn');
-      if (lo) lo.onclick = () => {
-        if (!confirm('Bu qurilmadan chiqasizmi? Mehmon akkauntga qayta kirib bo‘lmaydi — reyting va natijalar shu akkauntda qoladi.')) return;
-        localStorage.removeItem(USER_KEY);
-        location.href = '/';
-      };
+      if (!isOther) {
+        $$('#histTabs [data-t]').forEach((b) => b.onclick = () => {
+          tab = b.dataset.t;
+          $$('#histTabs button').forEach((y) => y.classList.toggle('on', y === b));
+          renderHist();
+        });
+        $('#socBtn').onclick = () => openSocialsModal(x, render);
+        $('#renameBtn').onclick = async () => { if (await askName('Yangi ismingizni kiriting.', x.name)) render(); };
+        const lo = $('#logoutBtn');
+        if (lo) lo.onclick = () => {
+          if (!confirm('Bu qurilmadan chiqasizmi? Mehmon akkauntga qayta kirib bo‘lmaydi — reyting va natijalar shu akkauntda qoladi.')) return;
+          localStorage.removeItem(USER_KEY);
+          location.href = '/';
+        };
+      }
     })();
   </script>
 </body>

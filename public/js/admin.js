@@ -534,4 +534,45 @@ $('#importBtn').addEventListener('click', async () => {
   } catch (e) { $('#importMsg').innerHTML = `<div class="error">${esc(e.message)}</div>`; }
 });
 
+$('#aiImportBtn').addEventListener('click', async () => {
+  const fileEl = $('#aiFile');
+  const file = fileEl.files && fileEl.files[0];
+  if (!file) { $('#aiImportMsg').innerHTML = '<div class="error">Avval fayl tanlang (.docx, .pdf, .txt)</div>'; return; }
+  $('#aiImportMsg').innerHTML = '<div class="muted small">🤖 Fayl tahlil qilinmoqda…</div>';
+  try {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 8192) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    }
+    const r = await api('/api/admin/questions/ai-file', {
+      body: {
+        subjectId: $('#qSubject').value,
+        filename: file.name,
+        dataBase64: btoa(bin),
+        instruction: $('#aiNote').value.trim(),
+      },
+    });
+    $('#aiImportMsg').innerHTML = `<div class="ok">✅ ${r.usedAI ? '🤖 AI yordamida' : '📄 Fayldan'} ${r.added} ta savol qo‘shildi!</div>`;
+    fileEl.value = '';
+    await loadQuestions(); loadSubjects();
+  } catch (e) {
+    $('#aiImportMsg').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+  }
+});
+
+$('#bcSend').addEventListener('click', async () => {
+  const text = $('#bcText').value.trim();
+  if (!text) return toast('Xabar matnini kiriting', true);
+  if (!confirm('Xabar barcha foydalanuvchilarga yuboriladi. Davom etasizmi?')) return;
+  $('#bcMsg').innerHTML = '<div class="muted small">Yuborilmoqda…</div>';
+  try {
+    const r = await api('/api/admin/broadcast', { body: { text } });
+    $('#bcMsg').innerHTML = `<div class="ok">✅ Ilova e’loni yangilandi. Telegram orqali ${r.sent} ta foydalanuvchiga yuborildi (jami TG: ${r.total}, xato: ${r.failed}).</div>`;
+  } catch (e) {
+    $('#bcMsg').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+  }
+});
+
 boot();

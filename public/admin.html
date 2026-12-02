@@ -33,6 +33,7 @@
         <button class="tab" data-tab="tours">🏆 Turnirlar</button>
         <button class="tab" data-tab="subjects">📘 Fanlar</button>
         <button class="tab" data-tab="questions">❓ Savollar</button>
+        <button class="tab" data-tab="broadcast">📢 Xabar yuborish</button>
       </div>
 
       <!-- Musobaqalar -->
@@ -151,8 +152,38 @@ D) 360°</pre>
             <div class="row" style="margin-top:10px"><button class="btn" id="importBtn">Import qilish</button></div>
             <div id="importMsg"></div>
           </div>
+          <div class="card" style="margin:0">
+            <h3>🤖 AI / Fayldan test qo‘shish</h3>
+            <p class="muted small">Word (<code>.docx</code>), PDF (<code>.pdf</code>) yoki <code>.txt</code> fayl yuklang — har qanday shablondagi testlar avtomatik ajratiladi (AI kaliti bo‘lsa konspektdan ham test tuzadi).</p>
+            <label>Fayl tanlang (.docx, .pdf, .txt, .json)</label>
+            <input type="file" id="aiFile" accept=".docx,.pdf,.txt,.json,.md">
+            <label>Qo‘shimcha ko‘rsatma (ixtiyoriy)</label>
+            <input id="aiNote" placeholder="Masalan: 15 ta test tuz, o‘zbek tilida">
+            <div class="row" style="margin-top:12px"><button class="btn primary" id="aiImportBtn" type="button">🤖 Tahlil qilish va qo‘shish</button></div>
+            <div id="aiImportMsg" style="margin-top:10px"></div>
+          </div>
         </div>
         <div class="card"><div id="qList" class="list"></div></div>
+      </div>
+
+      <!-- Xabar yuborish -->
+      <div data-panel="broadcast" class="hidden">
+        <div class="card">
+          <h3>📢 Barcha foydalanuvchilarga xabar yuborish</h3>
+          <p class="muted small">Xabar barcha Telegram foydalanuvchilariga bot orqali yuboriladi va ilovada e’lon sifatida ko‘rsatiladi.</p>
+          <textarea id="bcText" style="min-height:140px">🚀 EasyLearn yangilandi!
+
+✨ Yangiliklar:
+• 🎮 Mini O‘yinlar bo‘limi va ♟ Shaxmat (botga qarshi va 2 o‘yinchi)
+• 👥 Foydalanuvchilar bo‘limi — boshqalarning profilini ko‘rish
+• 🔗 Profilga Instagram va Telegram havolalarini qo‘shish
+• 🔥 Kunlik streak va 📅 Bosh sahifada Kalendar
+• ⚔ Bellashuvlar uchun alohida reyting va o‘rin ko‘rsatkichi</textarea>
+          <div class="row" style="margin-top:12px">
+            <button class="btn primary" id="bcSend" type="button">📢 Barchaga yuborish</button>
+          </div>
+          <div id="bcMsg" style="margin-top:10px"></div>
+        </div>
       </div>
     </section>
   </main>

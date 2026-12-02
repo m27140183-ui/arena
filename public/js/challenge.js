@@ -44,14 +44,18 @@ async function loadLobby() {
     waiting = d.waiting;
     renderWaiting();
     const me = currentUser && currentUser.id;
-    $('#top10').innerHTML = d.top.map((u) => `<div class="m"><span>${u.rank <= 3 ? ['🥇', '🥈', '🥉'][u.rank - 1] : '<span class="faint">' + u.rank + '.</span>'} <b>${esc(u.name)}</b>${u.id === me ? ' <span class="badge gold">Siz</span>' : ''}</span>
+    const myRank = currentUser && currentUser.rank;
+    const myBanner = $('#myRankBanner');
+    if (myBanner) {
+      myBanner.innerHTML = currentUser
+        ? (myRank
+          ? `Sizning bellashuvlar reytingidagi o‘rningiz: <b style="color:var(--gold2)">#${myRank}</b> (${currentUser.rating} ball)`
+          : 'Hali reytingli bellashuv o‘ynamagansiz — birinchi o‘yindan keyin o‘rningiz chiqadi.')
+        : '';
+    }
+    $('#top10').innerHTML = d.top.map((u) => `<div class="m user-row" onclick="location.href='/profile?id=${encodeURIComponent(u.id)}'"><span>${u.rank <= 3 ? ['🥇', '🥈', '🥉'][u.rank - 1] : '<span class="faint">' + u.rank + '.</span>'} <b>${esc(u.name)}</b>${u.id === me ? ' <span class="badge gold">Siz</span>' : ''}</span>
       <span><b style="color:var(--gold2)">${u.rating}</b> <span class="faint small">${u.cw}G</span></span></div>`).join('')
       || '<div class="muted small">Hali hech kim bellashmagan</div>';
-    $('#recent').innerHTML = d.recent.map((m) => {
-      const [a, b] = m.players;
-      const nm = (p) => `<b class="${m.winnerId === p.id ? 'w' : ''}">${p.isBot ? '🤖 ' : ''}${esc(p.name)}</b>${m.rated && p.delta ? ` <span class="small ${p.delta > 0 ? 'w' : 'l'}">${signed(p.delta)}</span>` : ''}`;
-      return `<div class="m"><span>${nm(a)} <span class="muted">${a.correct} : ${b.correct}</span> ${nm(b)}</span><span class="faint small">${esc(m.subjectName)} · ${fmtAgo(m.finishedAt)}</span></div>`;
-    }).join('') || '<div class="muted small">Hali bellashuvlar yo‘q</div>';
   } catch (_) {}
 }
 
@@ -69,10 +73,16 @@ function renderStrip() {
   const u = state.user;
   $("#strip").classList.add("four");
   $("#strip").innerHTML = `
-    <div class="chip"><small>Reyting</small><b style="color:var(--gold2)">${u.rating}</b></div>
-    <div class="chip"><small>O‘rin</small><b>${u.rank || '—'}</b></div>
+    <div class="chip"><small>Bellashuv reytingi</small><b style="color:var(--gold2)">${u.rating}</b></div>
+    <div class="chip"><small>O‘rningiz</small><b>${u.rank ? '#' + u.rank : '—'}</b></div>
     <div class="chip"><small>G / D / M</small><b><span class="w">${u.cw}</span> / <span class="d">${u.cd}</span> / <span class="l">${u.cl}</span></b></div>
     <div class="chip"><small>Tangalar</small><b><i class="coin"></i> ${u.coins}</b></div>`;
+  const myBanner = $('#myRankBanner');
+  if (myBanner) {
+    myBanner.innerHTML = u.rank
+      ? `Sizning bellashuvlar reytingidagi o‘rningiz: <b style="color:var(--gold2)">#${u.rank}</b> (${u.rating} ball)`
+      : 'Hali reytingli bellashuv o‘ynamagansiz — birinchi o‘yindan keyin o‘rningiz chiqadi.';
+  }
 }
 
 function onState(s) {

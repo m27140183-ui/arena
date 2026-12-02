@@ -1,4 +1,7 @@
-// ARENA — olimpiada bellashuv tizimi serveri (Node.js, tashqi kutubxonalarsiz)
+// ARENA — olimpiada bellashuv tizimi serveri (Node.js)
+// Lokal ishga tushirishda .env.local (neon env pull yozgan DATABASE_URL va b.) o'qiladi.
+// Allaqachon berilgan o'zgaruvchilar (Render env, testlar) ustiga yozilmaydi.
+try { process.loadEnvFile(require('path').join(__dirname, '.env.local')); } catch (_) {}
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -12,15 +15,13 @@ const telegram = require('./lib/telegram');
 const tournament = require('./lib/tournament');
 const adminAuth = require('./lib/adminauth');
 const { validateQuestion } = require('./lib/questions');
+const { generateQuestionsFromFile } = require('./lib/ai-import');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-store.load();
-engine.start();
-tournament.init();
 const db = () => store.db;
 const { httpErr } = engine;
 
@@ -46,7 +47,7 @@ function readBody(req) {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > 2 * 1024 * 1024) { reject(httpErr(413, 'So‘rov juda katta')); req.destroy(); return; }
+      if (size > 12 * 1024 * 1024) { reject(httpErr(413, 'So‘rov juda katta')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -100,6 +101,7 @@ route('GET', '/api/config', () => ({
   brand: 'EasyLearn', telegramBot: telegram.username || null,
   challenge: { questions: engine.CHALLENGE_QUESTIONS, seconds: engine.CHALLENGE_SECONDS },
   tests: { counts: practice.COUNTS, secondsPerQuestion: practice.SECONDS_PER_QUESTION },
+  announcement: db().meta.announcement || null,
 }));
 route('GET', '/api/subjects', () => subjectsWithCounts().map((s) => ({ id: s.id, name: s.name, questionCount: s.questionCount })));
 route('POST', '/api/auth/guest', async ({ req }) => {
@@ -112,17 +114,46 @@ route('POST', '/api/auth/telegram', async ({ req }) => {
   const u = users.telegramLogin(b.initData);
   return { token: u.token, user: users.publicUser(u) };
 });
-route('GET', '/api/auth/me', ({ req, query }) => users.publicUser(userFrom(req, query)));
+route('GET', '/api/auth/me', ({ req, query }) => {
+  const u = userFrom(req, query);
+  users.touchStreak(u);
+  return users.publicUser(u);
+});
 route('POST', '/api/auth/name', async ({ req, query }) => {
   const u = userFrom(req, query);
   const b = await readBody(req);
   return users.publicUser(users.rename(u, b.name));
 });
+route('POST', '/api/profile/socials', async ({ req, query }) => {
+  const u = userFrom(req, query);
+  const b = await readBody(req);
+  return users.publicUser(users.updateSocials(u, b));
+});
 route('GET', '/api/profile', ({ req, query }) => {
   const u = userFrom(req, query);
+  users.touchStreak(u);
   return { user: users.publicUser(u), challenges: engine.userHistory(u.id), tests: practice.history(u) };
 });
+route('GET', '/api/users', ({ query }) => users.listUsers({
+  q: query.get('q') || '',
+  sort: query.get('sort') || 'rating',
+  limit: Math.min(200, Math.max(1, Number(query.get('limit') || 100))),
+}));
+route('GET', '/api/users/:id', ({ params }) => {
+  const u = users.findUser(params.id);
+  if (!u) throw httpErr(404, 'Foydalanuvchi topilmadi');
+  return { user: users.publicUser(u), challenges: engine.userHistory(u.id).slice(0, 15) };
+});
 route('GET', '/api/rating', () => users.ratingList(100));
+route('GET', '/api/rating/chess', () => users.chessRatingList(100));
+route('POST', '/api/games/result', async ({ req, query }) => {
+  const u = userFrom(req, query);
+  const b = await readBody(req);
+  const game = str(b.game, 20) || 'chess';
+  const outcome = ['win', 'draw', 'loss'].includes(b.outcome) ? b.outcome : 'loss';
+  const level = ['easy', 'medium', 'hard'].includes(b.level) ? b.level : 'medium';
+  return users.recordGame(u, { game, outcome, level });
+});
 
 route('GET', '/api/challenge/lobby', () => ({ waiting: engine.waitingRoom(), recent: engine.recentChallenges(), top: users.ratingList(10) }));
 route('GET', '/api/challenge/stream', ({ req, res, query }) => {
@@ -341,6 +372,23 @@ route('POST', '/api/admin/questions/import', async ({ req }) => {
   store.save();
   return { added: items.length };
 });
+route('POST', '/api/admin/questions/ai-file', async ({ req }) => {
+  requireAdmin(req);
+  const b = await readBody(req);
+  if (!db().subjects.find((s) => s.id === b.subjectId)) throw httpErr(400, 'Fanni tanlang');
+  if (!b.dataBase64) throw httpErr(400, 'Faylni tanlang');
+  const buffer = Buffer.from(String(b.dataBase64), 'base64');
+  if (!buffer.length) throw httpErr(400, 'Fayl bo‘sh');
+  const { items, usedAI } = await generateQuestionsFromFile({
+    buffer,
+    filename: str(b.filename, 120) || 'file.txt',
+    instruction: str(b.instruction, 400),
+  });
+  const nowIso = new Date().toISOString();
+  for (const it of items) db().questions.push({ id: store.id(), subjectId: b.subjectId, ...it, createdAt: nowIso });
+  store.save();
+  return { added: items.length, usedAI };
+});
 route('PUT', '/api/admin/questions/:id', async ({ req, params }) => {
   requireAdmin(req);
   const b = await readBody(req);
@@ -453,6 +501,16 @@ route('POST', '/api/admin/tournaments/:id/advance', async ({ req, params }) => {
   return { ok: true };
 });
 route('DELETE', '/api/admin/tournaments/:id', ({ req, params }) => { requireAdmin(req); tournament.remove(getT(params.id)); return { ok: true }; });
+route('POST', '/api/admin/broadcast', async ({ req }) => {
+  requireAdmin(req);
+  const b = await readBody(req);
+  const text = str(b.text, 2000);
+  if (!text) throw httpErr(400, 'Xabar matnini kiriting');
+  db().meta.announcement = { id: store.id(4), text, at: new Date().toISOString() };
+  store.save();
+  const res = await telegram.broadcast(text);
+  return { ...res, announcement: db().meta.announcement };
+});
 
 route('GET', '/api/admin/export/:id', ({ req, res, params }) => {
   requireAdmin(req);
@@ -508,8 +566,17 @@ const server = http.createServer(async (req, res) => {
 });
 server.keepAliveTimeout = 65000;
 
-server.listen(PORT, HOST, () => {
+async function main() {
+  await store.load();
+  engine.start();
+  tournament.init();
+  server.listen(PORT, HOST, onListening);
+}
+main().catch((e) => { console.error('Server ishga tushmadi:', e); process.exit(1); });
+
+function onListening() {
   console.log('\n  ⚔  EasyLearn (Arena) ishga tushdi');
+  console.log(`  Ma’lumotlar:   ${store.mode === 'postgres' ? 'Neon Postgres' : 'JSON-fayl'}`);
   console.log(`  Kompyuterda:   http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces())) {
     for (const n of list || []) if (n.family === 'IPv4' && !n.internal) console.log(`  Tarmoqda:      http://${n.address}:${PORT}`);
@@ -519,8 +586,14 @@ server.listen(PORT, HOST, () => {
   if (!process.env.BOT_TOKEN) console.log('  Telegram Mini App: o‘chiq (BOT_TOKEN va WEBAPP_URL ni ko‘rsating)');
   console.log('');
   telegram.start();
-});
+}
 
-const shutdown = () => { try { store.saveNow(); } catch (_) {} process.exit(0); };
+let shuttingDown = false;
+const shutdown = () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  setTimeout(() => process.exit(0), 8000).unref(); // saqlash osilib qolsa ham chiqamiz
+  Promise.resolve().then(() => store.close()).catch(() => {}).finally(() => process.exit(0));
+};
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

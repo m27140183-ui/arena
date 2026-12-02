@@ -12,10 +12,14 @@
   <div id="top"></div>
   <main class="wrap narrow" style="max-width:760px">
     <div class="row between" style="margin-bottom:14px">
-      <div><div class="eyebrow">Bellashuv reytingi</div><h2 style="margin:4px 0 0">🏆 Reyting</h2></div>
+      <div><div class="eyebrow">Alohida reytinglar</div><h2 style="margin:4px 0 0">🏆 Reyting</h2></div>
       <a class="btn primary" href="/challenge">⚔ Bellashish</a>
     </div>
-    <p class="muted small" style="margin-top:0">Reyting Elo tizimida hisoblanadi: hamma 1200 dan boshlaydi. Kuchliroq raqibni yengsangiz ko‘proq ball olasiz, kuchsizroqqa yutqazsangiz ko‘proq yo‘qotasiz.</p>
+    <div class="seg" id="rTabs" style="margin-bottom:12px">
+      <button type="button" data-r="duel" class="on">⚔ Bellashuvlar reytingi</button>
+      <button type="button" data-r="chess">♟ Shaxmat reytingi</button>
+    </div>
+    <p class="muted small" id="rDesc" style="margin-top:0">Bellashuvlar reytingi Elo tizimida hisoblanadi: hamma 1200 dan boshlaydi. Kuchliroq raqibni yengsangiz ko‘proq ball olasiz.</p>
     <div id="me"></div>
     <div id="list" class="lb"><div class="muted">Yuklanmoqda…</div></div>
   </main>
@@ -23,19 +27,45 @@
   <script src="/js/common.js"></script>
   <script>
     $('#top').innerHTML = topbar('rating');
-    (async () => {
-      const [list, u] = await Promise.all([api('/api/rating'), loadUser()]);
+    let rMode = 'duel';
+    let cached = null;
+
+    async function render() {
+      if (!cached) {
+        const [duel, chess, u] = await Promise.all([api('/api/rating'), api('/api/rating/chess'), loadUser()]);
+        cached = { duel, chess, u };
+      }
+      const { duel, chess, u } = cached;
       const me = u && u.id;
-      const row = (r) => `<div class="lb-row ${r.id === me ? 'me' : ''}">
-          <span class="pos p${r.rank}">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span>
+      const list = rMode === 'duel' ? duel : chess;
+      $('#rDesc').textContent = rMode === 'duel'
+        ? 'Bellashuvlar reytingi Elo tizimida hisoblanadi: hamma 1200 dan boshlaydi. Kuchliroq raqibni yengsangiz ko‘proq ball olasiz.'
+        : 'Shaxmat mini-o‘yini bo‘yicha alohida reyting jadvali.';
+
+      const row = (r) => {
+        const rk = rMode === 'duel' ? r.rank : r.chessRank;
+        const rt = rMode === 'duel' ? r.rating : r.chessRating;
+        const sub = rMode === 'duel'
+          ? `<span class="w">${r.cw} G</span> · <span class="d">${r.cd} D</span> · <span class="l">${r.cl} M</span>`
+          : `<span class="w">${r.chessWins} G</span> · <span class="d">${r.chessDraws} D</span> · <span class="l">${r.chessLosses} M</span>`;
+        return `<div class="lb-row user-row ${r.id === me ? 'me' : ''}" onclick="location.href='/profile?id=${encodeURIComponent(r.id)}'">
+          <span class="pos p${rk}">${rk <= 3 ? ['🥇', '🥈', '🥉'][rk - 1] : rk}</span>
           ${avatar(r)}
           <span class="who"><b>${esc(r.name)}${r.id === me ? ' <span class="badge gold">Siz</span>' : ''}</b>
-            <small><span class="w">${r.cw} G</span> · <span class="d">${r.cd} D</span> · <span class="l">${r.cl} M</span>${r.tgUsername ? ' · @' + esc(r.tgUsername) : ''}</small></span>
-          <span class="rt">${r.rating}<small>reyting</small></span>
+            <small>${sub}${r.streak ? ' · 🔥 ' + r.streak + ' kun' : ''}${r.tgUsername ? ' · @' + esc(r.tgUsername) : ''}</small></span>
+          <span class="rt">${rt}<small>reyting</small></span>
         </div>`;
-      $('#list').innerHTML = list.map(row).join('') || '<div class="card muted center">Hali hech kim bellashmagan. Birinchi bo‘ling!</div>';
-      if (u && u.played && !list.some((r) => r.id === me)) $('#me').innerHTML = `<div class="lb" style="margin-bottom:14px">${row(u)}</div>`;
-    })();
+      };
+      $('#list').innerHTML = list.map(row).join('') || '<div class="card muted center">Hali hech kim o‘ynamagan. Birinchi bo‘ling!</div>';
+      const showMe = rMode === 'duel' ? (u && u.played && !list.some((r) => r.id === me)) : (u && u.chessPlayed && !list.some((r) => r.id === me));
+      $('#me').innerHTML = showMe ? `<div class="lb" style="margin-bottom:14px">${row({ ...u, chessRank: '—' })}</div>` : '';
+    }
+    $$('#rTabs button').forEach((b) => b.onclick = () => {
+      rMode = b.dataset.r;
+      $$('#rTabs button').forEach((x) => x.classList.toggle('on', x === b));
+      render();
+    });
+    render();
   </script>
 </body>
 </html>
