@@ -23,45 +23,78 @@
 
     function socialLinksHtml(x) {
       const s = x.socials || {};
+      const yt = s.youtube ? (/^(channel|c|user)\//.test(s.youtube) ? s.youtube : '@' + s.youtube) : '';
+      const site = (() => { try { return s.website ? new URL(s.website).hostname.replace(/^www\./, '') : ''; } catch (_) { return ''; } })();
       const items = [];
-      if (s.telegram) items.push(`<a class="soc-btn tg" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener">✈ Telegram: @${esc(s.telegram)}</a>`);
-      if (s.instagram) items.push(`<a class="soc-btn ig" href="https://instagram.com/${esc(s.instagram)}" target="_blank" rel="noopener">📸 Instagram: @${esc(s.instagram)}</a>`);
+      if (s.telegram) items.push(`<a class="soc-btn tg" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener">✈ @${esc(s.telegram)}</a>`);
+      if (s.instagram) items.push(`<a class="soc-btn ig" href="https://instagram.com/${esc(s.instagram)}" target="_blank" rel="noopener">📸 @${esc(s.instagram)}</a>`);
+      if (s.youtube) items.push(`<a class="soc-btn yt" href="https://youtube.com/${esc(yt)}" target="_blank" rel="noopener">▶ YouTube</a>`);
+      if (s.tiktok) items.push(`<a class="soc-btn tt" href="https://www.tiktok.com/@${esc(s.tiktok)}" target="_blank" rel="noopener">♪ @${esc(s.tiktok)}</a>`);
+      if (site) items.push(`<a class="soc-btn web" href="${esc(s.website)}" target="_blank" rel="noopener nofollow">🌐 ${esc(site)}</a>`);
       return items.length ? `<div class="social-links">${items.join('')}</div>` : '';
     }
 
-    function openSocialsModal(x, onSaved) {
+    // ⚙ Sozlamalar: ism, bio va havolalar
+    function openSettings(x, onSaved) {
       const s = x.socials || {};
+      const LINKS = [
+        ['telegram', '✈', 'Telegram', 'username'],
+        ['instagram', '📸', 'Instagram', 'username'],
+        ['youtube', '▶', 'YouTube', '@kanal yoki havola'],
+        ['tiktok', '♪', 'TikTok', 'username'],
+        ['website', '🌐', 'Veb-sayt', 'https://...'],
+      ];
       const back = document.createElement('div');
       back.className = 'modal-back';
-      back.innerHTML = `<form class="modal">
-        <div class="eyebrow">Profil sozlamalari</div>
-        <h3 style="margin-top:6px">🔗 Ijtimoiy tarmoqlar</h3>
-        <label>Instagram username</label>
-        <input id="igIn" maxlength="40" placeholder="Masalan: shohruhxon_uz" value="${esc(s.instagram || '')}">
-        <label>Telegram username</label>
-        <input id="tgIn" maxlength="40" placeholder="Masalan: username" value="${esc(s.telegram || '')}">
-        <label>Qisqacha ma’lumot (bio)</label>
-        <input id="bioIn" maxlength="140" placeholder="O‘zingiz haqingizda..." value="${esc(s.bio || '')}">
-        <div id="socErr"></div>
-        <div class="row" style="margin-top:16px;justify-content:flex-end">
-          <button class="btn ghost" type="button" id="socCancel">Bekor qilish</button>
+      back.innerHTML = `<form class="modal sheet">
+        <div class="row between"><div class="eyebrow">Profil sozlamalari</div><button type="button" class="btn sm ghost" id="stClose" aria-label="Yopish">✕</button></div>
+        <h3 style="margin:6px 0 0">⚙ Sozlamalar</h3>
+        <div class="set-group" style="border-top:0;padding-top:0">
+          <h4>Asosiy</h4>
+          <label>Ism</label>
+          <input id="stName" maxlength="40" minlength="2" required value="${esc(x.name)}" autocomplete="name">
+          <label>O‘zim haqimda (bio)</label>
+          <input id="stBio" maxlength="140" placeholder="Masalan: 9-sinf, matematikaga qiziqaman" value="${esc(s.bio || '')}">
+        </div>
+        <div class="set-group">
+          <h4>Havolalar</h4>
+          <div class="faint small">Profilingizda ko‘rinadi. Bo‘sh qoldirsangiz — ko‘rsatilmaydi.</div>
+          ${LINKS.map(([k, i, t, ph]) => `<div class="link-field"><span class="li" title="${t}">${i}</span><input data-k="${k}" maxlength="200" placeholder="${t}: ${ph}" value="${esc(s[k] || '')}" aria-label="${t}"></div>`).join('')}
+        </div>
+        <div id="stErr"></div>
+        <div class="row" style="margin-top:18px;justify-content:space-between">
+          ${x.telegram ? '<span></span>' : '<button class="btn sm ghost" type="button" id="stLogout">Chiqish</button>'}
           <button class="btn primary" type="submit">Saqlash</button>
         </div>
       </form>`;
       document.body.appendChild(back);
-      $('#socCancel', back).onclick = () => back.remove();
+      const close = () => back.remove();
+      $('#stClose', back).onclick = close;
+      back.addEventListener('click', (e) => { if (e.target === back) close(); });
+      const lo = $('#stLogout', back);
+      if (lo) lo.onclick = () => {
+        if (!confirm('Bu qurilmadan chiqasizmi? Mehmon akkauntga qayta kirib bo‘lmaydi — reyting va natijalar shu akkauntda qoladi.')) return;
+        localStorage.removeItem(USER_KEY);
+        location.href = '/';
+      };
       $('form', back).onsubmit = async (e) => {
         e.preventDefault();
+        const btn = $('[type=submit]', back);
+        btn.disabled = true;
         try {
-          const u = await api('/api/profile/socials', {
-            body: { instagram: $('#igIn', back).value, telegram: $('#tgIn', back).value, bio: $('#bioIn', back).value },
-          });
+          const name = $('#stName', back).value.trim();
+          if (name !== x.name) setUser(await api('/api/auth/name', { body: { name } }));
+          const body = { bio: $('#stBio', back).value };
+          $$('[data-k]', back).forEach((i) => { body[i.dataset.k] = i.value; });
+          const u = await api('/api/profile/socials', { body });
           setUser(u);
-          back.remove();
-          toast('Profil yangilandi');
+          const dropped = LINKS.filter(([k]) => body[k].trim() && !u.socials[k]).map(([, , t]) => t);
+          close();
+          toast(dropped.length ? `Saqlandi, lekin havola noto‘g‘ri: ${dropped.join(', ')}` : 'Profil yangilandi', !!dropped.length);
           onSaved();
         } catch (err) {
-          $('#socErr', back).innerHTML = `<div class="error">${esc(err.message)}</div>`;
+          btn.disabled = false;
+          $('#stErr', back).innerHTML = `<div class="error">${esc(err.message)}</div>`;
         }
       };
     }
@@ -118,11 +151,7 @@
               <div class="bar"><i style="width:${lvlPct}%"></i></div>
             </div>
           </div>
-          ${isOther ? '' : `<div class="row">
-            <button class="btn sm" id="socBtn">🔗 Tarmoqlar</button>
-            <button class="btn sm" id="renameBtn">✏ Ism</button>
-            ${x.telegram ? '' : '<button class="btn sm ghost" id="logoutBtn">Chiqish</button>'}
-          </div>`}
+          ${isOther ? '' : '<button class="gear-btn" type="button" id="gearBtn" title="Sozlamalar" aria-label="Sozlamalar">⚙</button>'}
         </div>
 
         <div class="stat-row" style="margin-top:16px">
@@ -171,14 +200,7 @@
           $$('#histTabs button').forEach((y) => y.classList.toggle('on', y === b));
           renderHist();
         });
-        $('#socBtn').onclick = () => openSocialsModal(x, render);
-        $('#renameBtn').onclick = async () => { if (await askName('Yangi ismingizni kiriting.', x.name)) render(); };
-        const lo = $('#logoutBtn');
-        if (lo) lo.onclick = () => {
-          if (!confirm('Bu qurilmadan chiqasizmi? Mehmon akkauntga qayta kirib bo‘lmaydi — reyting va natijalar shu akkauntda qoladi.')) return;
-          localStorage.removeItem(USER_KEY);
-          location.href = '/';
-        };
+        $('#gearBtn').onclick = () => openSettings(x, render);
       }
     })();
   </script>

@@ -117,10 +117,9 @@ const serverTime = () => Date.now() + clockOffset;
 // ---------- Sarlavha va menyu ----------
 const NAV = [
   ['/', 'Bosh sahifa', 'home', '🏠'],
-  ['/challenge', 'Bellashuv', 'challenge', '⚔'],
+  ['/challenge', 'Bellashuv', 'challenge', '⚔'], // 1v1 bellashuv va testlar bitta bo'limda
   ['/#arenas', 'Arena', 'arena', '🏟'],
   ['/tournament', 'Turnirlar', 'tournament', '🏆', true], // faqat kompyuter menyusida (mobil: Arena ichida)
-  ['/tests', 'Testlar', 'tests', '📝'],
   ['/games', 'O‘yinlar', 'games', '🎮'],
   ['/users', 'A’zolar', 'users', '👥'],
   ['/rating', 'Reyting', 'rating', '📈', true],
@@ -128,6 +127,7 @@ const NAV = [
 ];
 function topbar(active) {
   if (active === 'results' || active === 'duel') active = 'arena';
+  if (active === 'tests') active = 'challenge';
   const tabActive = active === 'tournament' ? 'arena' : active;
   setTimeout(() => { tgInit(active === 'home'); renderUserChip(); }, 0);
   return `<header class="topbar">
@@ -138,6 +138,12 @@ function topbar(active) {
     <span id="userChip"></span>
   </header>
   <nav class="tabbar">${NAV.filter((n) => !n[4]).map(([h, t, k, i]) => `<a href="${h}" class="${k === tabActive ? 'active' : ''}"><span class="i">${i}</span>${t.split(' ')[0]}</a>`).join('')}</nav>`;
+}
+
+// Bellashuv bo'limi ichidagi almashtirgich: 1v1 bellashuv ↔ testlar
+function sectionSwitch(active) {
+  const items = [['/challenge', '⚔', 'Bellashuv 1v1', 'challenge'], ['/tests', '📝', 'Testlar', 'tests']];
+  return `<nav class="subnav">${items.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? 'on' : ''}"><span>${i}</span>${t}</a>`).join('')}</nav>`;
 }
 
 // ---------- Foydalanuvchi ----------

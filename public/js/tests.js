@@ -1,5 +1,6 @@
 // Mustaqil test: fan va savollar soni tanlanadi, umumiy vaqt, oxirida tahlil
 $('#top').innerHTML = topbar('tests');
+$('#sub').innerHTML = sectionSwitch('tests');
 const SUBJ_KEY = 'el_test_subject';
 const COUNT_KEY = 'el_test_count';
 let subjects = [];

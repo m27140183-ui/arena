@@ -1,5 +1,6 @@
 // 1v1 bellashuv: fan tanlash, raqib qidirish (kutish zali), bellashuv, natija va reyting o'zgarishi
 $('#top').innerHTML = topbar('challenge');
+$('#sub').innerHTML = sectionSwitch('challenge');
 const SUBJ_KEY = 'el_ch_subject';
 const stage = $('#stage');
 let subjects = [];

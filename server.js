@@ -13,6 +13,7 @@ const users = require('./lib/users');
 const practice = require('./lib/practice');
 const telegram = require('./lib/telegram');
 const tournament = require('./lib/tournament');
+const crosswords = require('./lib/crosswords');
 const adminAuth = require('./lib/adminauth');
 const { validateQuestion } = require('./lib/questions');
 const { generateQuestionsFromFile } = require('./lib/ai-import');
@@ -154,6 +155,13 @@ route('POST', '/api/games/result', async ({ req, query }) => {
   const level = ['easy', 'medium', 'hard'].includes(b.level) ? b.level : 'medium';
   return users.recordGame(u, { game, outcome, level });
 });
+
+// ---------- Krossvordlar ----------
+route('GET', '/api/crosswords', ({ req, query }) => crosswords.list(optUser(req, query)));
+route('POST', '/api/crosswords', async ({ req, query }) => crosswords.create(userFrom(req, query), await readBody(req)));
+route('GET', '/api/crosswords/:id', ({ req, query, params }) => crosswords.get(params.id, optUser(req, query)));
+route('POST', '/api/crosswords/:id/solved', ({ req, query, params }) => crosswords.solved(userFrom(req, query), params.id));
+route('POST', '/api/crosswords/:id/delete', ({ req, query, params }) => crosswords.remove(userFrom(req, query), params.id));
 
 route('GET', '/api/challenge/lobby', () => ({ waiting: engine.waitingRoom(), recent: engine.recentChallenges(), top: users.ratingList(10) }));
 route('GET', '/api/challenge/stream', ({ req, res, query }) => {
