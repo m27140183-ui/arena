@@ -58,6 +58,26 @@ const buttons = (m) => ((m.reply_markup || {}).inline_keyboard || []).flat();
   await press(OWNER, 'ad:no:333');
   check(!bot.isAdmin(333) && /rad etildi/.test(lastTo(333).text), 'So‘rov rad etildi');
 
+  // ID orqali admin qo'shish (ilovadagi ID va Telegram ID)
+  const appUser = users.guestLogin('Telegramchi'); appUser.tgId = 444; // Telegram orqali kirgan foydalanuvchi
+  const webOnly = users.guestLogin('Mehmon Bola');
+  await press(USER, 'ad:add');
+  check(/Faqat bosh admin/.test(answers().slice(-1)[0].text || ''), 'Oddiy admin ID orqali admin qo‘sha olmaydi');
+  await press(OWNER, 'ad:add');
+  check(/Admin qo‘shish/.test(lastTo(OWNER).text), 'Bosh adminga ID so‘raldi');
+  await msg(OWNER, webOnly.id);
+  check(!bot.isAdmin(webOnly.tgId) && /Telegram orqali kirmagan/.test(lastTo(OWNER).text), 'Telegram’siz foydalanuvchi admin qilinmaydi');
+  await msg(OWNER, appUser.id);
+  check(bot.isAdmin(444) && /Admin qo‘shildi/.test(lastTo(OWNER).text) && /qo‘shildingiz/.test(lastTo(444).text), 'Ilovadagi ID orqali admin qo‘shildi va unga xabar bordi');
+  await press(OWNER, 'ad:add');
+  await msg(OWNER, '555777');
+  check(bot.isAdmin(555777), 'Telegram ID orqali admin qo‘shildi');
+  await press(OWNER, 'ad:add');
+  await msg(OWNER, '555777');
+  check(/allaqachon admin/.test(lastTo(OWNER).text), 'Takroriy admin qo‘shilmaydi');
+  await msg(OWNER, '/bekor');
+  await press(OWNER, 'ad:rm:444'); await press(OWNER, 'ad:rm:555777');
+
   // Menyu
   await msg(OWNER, '/admin');
   const menu = sent.filter((s) => s.chat_id === OWNER && /Admin panel/.test(s.text || '')).slice(-1)[0];
@@ -66,6 +86,8 @@ const buttons = (m) => ((m.reply_markup || {}).inline_keyboard || []).flat();
   // Yangi foydalanuvchi xabari
   users.guestLogin('Yangi Oquvchi');
   check(/Yangi foydalanuvchi/.test(lastTo(OWNER).text) && /Yangi foydalanuvchi/.test(lastTo(USER).text), 'Yangi foydalanuvchi haqida barcha adminlarga xabar');
+  const nu = lastTo(OWNER);
+  check(!/Ilovadagi profil/.test(nu.text) && buttons(nu).some((b) => b.web_app && /\/profile\?id=/.test(b.web_app.url)), '“Profilni ko‘rish” bot ichida (Mini App) ochiladi');
   await press(USER, 'set:n');
   const before = to(USER).length;
   users.guestLogin('Ikkinchi Oquvchi');
@@ -120,7 +142,7 @@ const buttons = (m) => ((m.reply_markup || {}).inline_keyboard || []).flat();
   check(link && adminAuth.valid(link.url.split('#t=')[1]), 'Veb admin panel uchun ishlaydigan havola berildi');
 
   // Statistika va kunlik hisobot
-  check(/Foydalanuvchilar: <b>2<\/b>/.test(bot.statsText()), 'Statistika to‘g‘ri');
+  check(bot.statsText().includes(`Foydalanuvchilar: <b>${db.users.length}</b>`), 'Statistika to‘g‘ri');
   const at20 = Date.UTC(2026, 10, 29, 15, 5); // 20:05 Toshkent
   await press(USER, 'set:r');
   const ownerBefore = to(OWNER).length, userBefore = to(USER).length;

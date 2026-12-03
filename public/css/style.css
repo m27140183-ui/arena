@@ -564,10 +564,12 @@ body.tg .back-btn { display: none; } /* Telegram'da o'zining "orqaga" tugmasi bo
 .chess-player .caps { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; row-gap: 2px; }
 .chess-player .caps em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--green); margin-left: 10px; }
 .chess-board {
-  display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1; user-select: none;
+  /* 8×8 teng kataklar: qatorlar ham ustunlar ham bir xil, ichidagi donaga qarab cho'zilmaydi */
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: 100%; aspect-ratio: 1; user-select: none;
   border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 5px #1d2436, 0 0 0 6px var(--line2), 0 20px 44px rgba(0, 0, 0, .5);
 }
-.sq { position: relative; display: grid; place-items: center; cursor: pointer; line-height: 1; }
+.sq { position: relative; display: grid; place-items: center; cursor: pointer; line-height: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .sq.light { background: #eeeed2; }
 .sq.dark { background: #769656; }
 .sq.last::before, .sq.sel::before { content: ""; position: absolute; inset: 0; background: rgba(255, 214, 10, .42); pointer-events: none; }

@@ -27,7 +27,10 @@ function tgInit(isHome) {
     if (w.disableVerticalSwipes) w.disableVerticalSwipes();
     if (w.BackButton) {
       if (isHome) w.BackButton.hide();
-      else { w.BackButton.show(); w.BackButton.onClick(() => (history.length > 1 ? history.back() : (location.href = '/'))); }
+      else {
+        w.BackButton.show();
+        w.BackButton.onClick(() => confirmLeave(() => (history.length > 1 ? history.back() : (location.href = '/'))));
+      }
     }
   } catch (_) {}
 }
@@ -39,6 +42,67 @@ function haptic(kind) {
     else w.HapticFeedback.impactOccurred(kind || 'light');
   } catch (_) {}
 }
+
+// ---------- Chiqishni tasdiqlash ----------
+// O'yin, bellashuv yoki test davom etayotganda sahifadan chiqib ketish yutqazishga olib keladi.
+// Sahifa guardLeave(() => 'xabar' | null) bilan "faol" holatni bildiradi; shunda havolalar,
+// Telegram "orqaga" tugmasi va ilovani yopish oldidan "Chiqasizmi?" so'raladi.
+const leaveGuards = new Set();
+let leaveApproved = false;
+function guardLeave(fn) { leaveGuards.add(fn); return () => leaveGuards.delete(fn); }
+function leaveMessage() {
+  if (leaveApproved) return null;
+  for (const fn of leaveGuards) { try { const m = fn(); if (m) return m; } catch (_) {} }
+  return null;
+}
+function confirmLeave(onYes, msg) {
+  const m = msg || leaveMessage();
+  if (!m) { onYes(); return; }
+  if (document.querySelector('.leave-confirm')) return;
+  haptic('warning');
+  const back = document.createElement('div');
+  back.className = 'modal-back leave-confirm';
+  back.innerHTML = `<div class="modal" role="alertdialog" aria-modal="true" style="max-width:380px;text-align:center">
+    <div style="font-size:42px;line-height:1">⚠️</div>
+    <h3 style="margin:8px 0 6px">Chiqasizmi?</h3>
+    <p class="muted" style="margin:0 0 18px">${esc(m)}</p>
+    <div class="row" style="justify-content:center;gap:10px">
+      <button class="btn" type="button" data-no>Qolish</button>
+      <button class="btn danger" type="button" data-yes>Ha, chiqish</button>
+    </div></div>`;
+  document.body.appendChild(back);
+  const close = () => back.remove();
+  back.querySelector('[data-no]').onclick = close;
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  back.querySelector('[data-yes]').onclick = () => { close(); leaveApproved = true; onYes(); };
+  setTimeout(() => back.querySelector('[data-no]').focus(), 30);
+}
+// Sahifa ichida chiqish tasdiqlangandan keyin (masalan o'yinlar ro'yxatiga qaytganda) himoyani qayta yoqish
+function resetLeave() { leaveApproved = false; }
+
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin) return;
+  if (url.pathname === location.pathname && url.search === location.search && url.hash) return; // shu sahifadagi langar
+  if (!leaveMessage()) return;
+  e.preventDefault();
+  confirmLeave(() => { location.href = url.href; });
+}, true);
+window.addEventListener('beforeunload', (e) => {
+  if (!leaveMessage()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+// Telegram ichida ilovani yopishdan oldin ham so'rasin
+setInterval(() => {
+  const w = window.Telegram && window.Telegram.WebApp;
+  if (!w || !w.enableClosingConfirmation) return;
+  const on = !!leaveMessage();
+  if (on !== !!w.isClosingConfirmationEnabled) { try { on ? w.enableClosingConfirmation() : w.disableClosingConfirmation(); } catch (_) {} }
+}, 1000);
 
 // ---------- DOM ----------
 const $ = (s, el = document) => el.querySelector(s);

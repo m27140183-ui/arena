@@ -100,6 +100,8 @@
       if (!g) return showHub();
       if (running && running.stop) running.stop();
       running = null;
+      currentKey = k;
+      resetLeave();
       if (push) history.pushState({ g: k }, '', '/games?g=' + k);
       $('#hub').classList.add('hidden');
       $('#play').classList.remove('hidden');
@@ -119,15 +121,38 @@
     function showHub() {
       if (running && running.stop) running.stop();
       running = null;
+      currentKey = null;
       $('#play').classList.add('hidden');
       $('#hub').classList.remove('hidden');
       document.title = 'Mini O‘yinlar — EasyLearn';
+      resetLeave();
     }
-    $('#gBack').onclick = () => {
+
+    // O'yin davom etayotganda chiqishdan oldin so'raladi
+    let currentKey = null;
+    const chessActive = () => currentKey === 'chess' && game.history.length > 0 && !CE.gameStatus(game).over;
+    guardLeave(() => {
+      if (!currentKey) return null;
+      if (chessActive()) return 'Shaxmat o‘yini tugamagan. Chiqsangiz, bu o‘yin yo‘qoladi.';
+      if (running && running.isActive && running.isActive()) return 'O‘yin hali tugamagan. Chiqsangiz, natijangiz saqlanmaydi.';
+      return null;
+    });
+
+    $('#gBack').onclick = () => confirmLeave(() => {
       if (history.state && history.state.g) history.back();
       else { history.replaceState(null, '', '/games'); showHub(); }
-    };
-    window.addEventListener('popstate', (e) => (e.state && e.state.g ? open(e.state.g, false) : showHub()));
+    });
+    window.addEventListener('popstate', (e) => {
+      if (e.state && e.state.g) return open(e.state.g, false);
+      // Brauzerning "orqaga" tugmasi: o'yin davom etsa — avval so'raymiz
+      if (currentKey && leaveMessage()) {
+        const k = currentKey;
+        history.pushState({ g: k }, '', '/games?g=' + k);
+        confirmLeave(() => history.back());
+        return;
+      }
+      showHub();
+    });
 
     // ---------- SHAXMAT ----------
     const CE = window.ChessEngine;
@@ -315,8 +340,9 @@
     const qs = new URLSearchParams(location.search);
     if (qs.get('g')) {
       // Ro'yxatni tarixga qo'yamiz — "orqaga" o'yinlar ro'yxatiga qaytaradi
+      const deepUrl = location.pathname + location.search;
       history.replaceState(null, '', '/games');
-      history.pushState({ g: qs.get('g') }, '', location.pathname + location.search);
+      history.pushState({ g: qs.get('g') }, '', deepUrl);
       open(qs.get('g'), false, { openId: qs.get('id') || undefined });
     }
   </script>

@@ -13,6 +13,8 @@ let timer = null;
 let filter = 'all';
 
 const show = (id) => ['setupView', 'runView', 'doneView'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id));
+// Test ishlanayotganda chiqishdan oldin so'raladi
+guardLeave(() => (!$('#runView').classList.contains('hidden') ? 'Test hali topshirilmagan. Chiqsangiz, vaqt to‘xtamaydi va javobsiz savollar xato hisoblanadi.' : null));
 
 (async function init() {
   [subjects, cfg] = await Promise.all([api('/api/subjects'), api('/api/config')]);

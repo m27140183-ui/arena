@@ -39,7 +39,7 @@
   // ⚡ TEZ HISOB
   // ====================================================================
   P.math = function (el) {
-    let timer = null;
+    let timer = null, active = false;
     const intro = () => {
       el.innerHTML = `<div class="pz-card center">
         <div class="pz-big">⚡</div>
@@ -51,6 +51,7 @@
     };
     function start() {
       let score = 0, total = 0, sec = 60, ans = 0, streak = 0;
+      active = true;
       const next = () => {
         const op = ['+', '−', '×'][rnd(3)];
         let a = rnd(25) + 3, b = rnd(19) + 2;
@@ -79,13 +80,14 @@
         const bar = $('#mBar', el); if (bar) bar.style.width = (sec / 60) * 100 + '%';
         if (sec > 0) return;
         clearInterval(timer);
+        active = false;
         const won = score >= 15;
         const coins = won ? await reward('math') : 0;
         resultCard(el, { icon: won ? '🏆' : '⏱', title: 'Vaqt tugadi!', text: `Natija: <b>${score}</b> ta to‘g‘ri (${total} tadan)${won ? '' : ' · tanga uchun 15 ta kerak'}`, coins, onAgain: start });
       }, 1000);
     }
     intro();
-    return { stop() { clearInterval(timer); } };
+    return { stop() { clearInterval(timer); }, isActive: () => active };
   };
 
   // ====================================================================
@@ -345,7 +347,8 @@
     });
     $('#cwPrev', el).onclick = () => moveEntry(-1);
     $('#cwNext', el).onclick = () => moveEntry(1);
-    $('#cwBack', el).onclick = () => onBack && onBack();
+    const isActive = () => !solved && Object.keys(letters).length > 0;
+    $('#cwBack', el).onclick = () => confirmLeave(() => onBack && onBack(), isActive() ? 'Krossvord hali yechilmagan. Chiqsangiz, yozgan harflaringiz o‘chib ketadi.' : null);
     $('#cwCheck', el).onclick = () => {
       bad.clear();
       for (const [k, c] of cells) if (letters[k] && letters[k] !== c.ch) bad.add(k);
@@ -365,13 +368,14 @@
       bad.clear(); render();
     };
     render();
-    return { stop() {} };
+    return { stop() {}, isActive };
   };
 
   // Krossvord yaratish oynasi
   CW.create = function (el, { onSaved, onBack } = {}) {
     let rows = [['', ''], ['', ''], ['', ''], ['', ''], ['', '']];
-    let lay = null;
+    let lay = null, saved = false;
+    const isActive = () => !saved && rows.some(([a, c]) => a.trim() || c.trim());
     el.innerHTML = `
       <div class="row between" style="margin-bottom:10px">
         <button class="btn sm" type="button" id="ccBack">← Krossvordlar</button>
@@ -403,7 +407,7 @@
     };
     drawRows();
     $('#ccAdd', el).onclick = () => { if (rows.length < 30) { rows.push(['', '']); drawRows(); } };
-    $('#ccBack', el).onclick = () => onBack && onBack();
+    $('#ccBack', el).onclick = () => confirmLeave(() => onBack && onBack(), isActive() ? 'Krossvord saqlanmagan. Chiqsangiz, yozganlaringiz o‘chib ketadi.' : null);
     $('#ccBuild', el).onclick = () => {
       const words = rows.filter(([a, c]) => CW.norm(a).length >= 2 && c.trim()).map(([answer, clue]) => ({ answer, clue }));
       const noClue = rows.filter(([a, c]) => CW.norm(a).length >= 2 && !c.trim());
@@ -435,12 +439,13 @@
           const saved = await api('/api/crosswords', {
             body: { title: $('#ccTitle', el).value, entries: lay.entries.map(({ answer, clue, row, col, dir }) => ({ answer, clue, row, col, dir })) },
           });
+          saved = true;
           toast('Krossvord saqlandi!');
           onSaved && onSaved(saved.id);
         } catch (e) { toast(e.message, true); ev.target.disabled = false; }
       };
     };
-    return { stop() {} };
+    return { stop() {}, isActive };
   };
 
   // Krossvord bo'limi: ro'yxat ↔ yechish ↔ yaratish
@@ -460,6 +465,7 @@
 
     async function showList() {
       stopCur();
+      resetLeave();
       el.innerHTML = `<div class="row between" style="margin-bottom:12px">
           <div class="muted small">Tayyor krossvordlarni yeching yoki o‘zingiz yarating</div>
           <button class="btn primary sm" type="button" id="cwNew">➕ Yaratish</button>
@@ -525,14 +531,14 @@
     }
 
     if (openId) openUser(openId); else showList();
-    return { stop: stopCur };
+    return { stop: stopCur, isActive: () => !!(cur && cur.isActive && cur.isActive()) };
   };
 
   // ====================================================================
   // 🔢 SUDOKU
   // ====================================================================
   P.sudoku = function (el) {
-    let timer = null;
+    let timer = null, active = false;
     const LEVELS = { easy: ['Oson', 36], medium: ['O‘rta', 45], hard: ['Qiyin', 52] };
 
     function solvedGrid() {
@@ -557,6 +563,7 @@
 
     function menu() {
       clearInterval(timer);
+      active = false;
       el.innerHTML = `<div class="pz-card center">
         <div class="pz-big">🔢</div><h3>Sudoku</h3>
         <p class="muted">Har bir qator, ustun va 3×3 katakda 1 dan 9 gacha raqamlar bir martadan bo‘lsin.</p>
@@ -619,15 +626,17 @@
         $$('[data-i]', el).forEach((d) => d.onclick = () => { sel = Number(d.dataset.i); render(); });
         $$('[data-n]', el).forEach((b) => b.onclick = () => setVal(Number(b.dataset.n)));
         $('#sdCheck', el).onclick = () => { mistakesShown = !mistakesShown; render(); };
-        $('#sdNew', el).onclick = menu;
+        $('#sdNew', el).onclick = () => confirmLeave(() => { resetLeave(); menu(); }, active ? 'Sudoku yechilmagan. Yangi o‘yin boshlasangiz, hozirgisi o‘chib ketadi.' : null);
       }
       async function setVal(v) {
         if (done || given[sel]) return;
         cur[sel] = v;
+        active = true;
         haptic('light');
         render();
         if (cur.every((x) => x) && conflicts().size === 0) {
           done = true;
+          active = false;
           clearInterval(timer);
           haptic('success');
           const coins = await reward('sudoku');
@@ -638,7 +647,7 @@
       render();
     }
     menu();
-    return { stop() { clearInterval(timer); } };
+    return { stop() { clearInterval(timer); }, isActive: () => active };
   };
 
   // ====================================================================
@@ -664,7 +673,9 @@
   ];
   P.riddles = function (el) {
     const ROUNDS = 8;
+    let active = false;
     function start() {
+      active = true;
       const qs = pick(RIDDLES, ROUNDS);
       let i = 0, score = 0;
       const show = () => {
@@ -684,6 +695,7 @@
           setTimeout(async () => {
             i++;
             if (i < ROUNDS) return show();
+            active = false;
             const won = score >= 6;
             const coins = won ? await reward('riddles') : 0;
             resultCard(el, { icon: won ? '🏆' : '🤔', title: `${score} / ${ROUNDS} topildi`, text: won ? 'Ajoyib zukkolik!' : 'Tanga uchun kamida 6 ta to‘g‘ri javob kerak.', coins, onAgain: start });
@@ -693,7 +705,7 @@
       show();
     }
     start();
-    return { stop() {} };
+    return { stop() {}, isActive: () => active };
   };
 
   // ====================================================================
@@ -708,7 +720,9 @@
   ];
   P.anagram = function (el) {
     const ROUNDS = 8;
+    let active = false;
     function start() {
+      active = true;
       const qs = pick(WORDS, ROUNDS);
       let i = 0, score = 0;
       const show = () => {
@@ -742,6 +756,7 @@
           setTimeout(async () => {
             i++;
             if (i < ROUNDS) return show();
+            active = false;
             const won = score >= 6;
             const coins = won ? await reward('anagram') : 0;
             resultCard(el, { icon: won ? '🏆' : '🔤', title: `${score} / ${ROUNDS} so‘z`, text: won ? 'So‘z ustasi!' : 'Tanga uchun kamida 6 ta so‘z kerak.', coins, onAgain: start });
@@ -752,18 +767,19 @@
       show();
     }
     start();
-    return { stop() {} };
+    return { stop() {}, isActive: () => active };
   };
 
   // ====================================================================
   // 🃏 XOTIRA KARTALARI
   // ====================================================================
   P.memory = function (el) {
-    let timer = null;
+    let timer = null, state = () => false;
     const ICONS = ['🍎', '🚀', '🎈', '🐢', '⚽', '🌙', '🎸', '🦋', '🍉', '🌵', '🐙', '⭐'];
     function start() {
       const deck = shuffle(pick(ICONS, 8).flatMap((ic) => [ic, ic])).map((ic, i) => ({ ic, i, open: false, done: false }));
       let first = null, lock = false, moves = 0, sec = 0, pairs = 0;
+      state = () => moves > 0 && pairs < 8;
       clearInterval(timer);
       timer = setInterval(() => { sec++; const t = $('#mmT', el); if (t) t.textContent = fmtDuration(sec * 1000); }, 1000);
       const render = () => {
@@ -801,14 +817,14 @@
       render();
     }
     start();
-    return { stop() { clearInterval(timer); } };
+    return { stop() { clearInterval(timer); }, isActive: () => state() };
   };
 
   // ====================================================================
   // 🔲 15 BOSHQOTIRMA
   // ====================================================================
   P.fifteen = function (el) {
-    let timer = null;
+    let timer = null, state = () => false;
     function start() {
       const t = [...Array(15).keys()].map((x) => x + 1).concat(0);
       let empty = 15;
@@ -819,7 +835,8 @@
         const j = opts[rnd(opts.length)];
         [t[empty], t[j]] = [t[j], t[empty]]; prev = empty; empty = j;
       }
-      let moves = 0, sec = 0;
+      let moves = 0, sec = 0, solved = false;
+      state = () => moves > 0 && !solved;
       clearInterval(timer);
       timer = setInterval(() => { sec++; const e = $('#ftT', el); if (e) e.textContent = fmtDuration(sec * 1000); }, 1000);
       const render = () => {
@@ -838,6 +855,7 @@
         haptic('light');
         render();
         if (t.slice(0, 15).every((v, k) => v === k + 1)) {
+          solved = true;
           clearInterval(timer);
           haptic('success');
           const coins = await reward('fifteen');
@@ -847,7 +865,7 @@
       render();
     }
     start();
-    return { stop() { clearInterval(timer); } };
+    return { stop() { clearInterval(timer); }, isActive: () => state() };
   };
 
   global.Puzzles = P;

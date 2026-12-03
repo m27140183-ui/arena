@@ -19,9 +19,11 @@ class MatchUI {
       if (i >= 0 && this.el.querySelector('.opt:not(:disabled)')) this.choose(i);
     };
     document.addEventListener('keydown', this.onKey);
+    // Bellashuv davomida sahifadan chiqishdan oldin so'raladi
+    this.unguard = guardLeave(() => 'Bellashuv davom etmoqda. Hozir chiqsangiz, bu mag‘lubiyat hisoblanadi.');
   }
 
-  destroy() { clearInterval(this.timer); document.removeEventListener('keydown', this.onKey); this.el.innerHTML = ''; }
+  destroy() { clearInterval(this.timer); document.removeEventListener('keydown', this.onKey); this.unguard(); this.el.innerHTML = ''; }
 
   update(view, meName) {
     this.meName = meName;
