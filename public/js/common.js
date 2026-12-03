@@ -184,7 +184,7 @@ const NAV = [
   ['/challenge', 'Bellashuv', 'challenge', '⚔'], // 1v1 bellashuv va testlar bitta bo'limda
   ['/arenas', 'Arena', 'arena', '🏟'], // arenalar va turnirlar bitta bo'limda
   ['/games', 'O‘yinlar', 'games', '🎮'],
-  ['/users', 'Foydalanuvchilar', 'users', '👥'],
+  ['/users', 'Foydalanuvchilar', 'users', '👥', false, 'A’zolar'], // pastki menyuda qisqa nom
   ['/rating', 'Reyting', 'rating', '📈', true],
   ['/profile', 'Profil', 'profile', '👤'],
 ];
@@ -200,7 +200,7 @@ function topbar(active) {
     <a class="admin-link" href="/admin">Admin</a>
     <span id="userChip"></span>
   </header>
-  <nav class="tabbar">${NAV.filter((n) => !n[4]).map(([h, t, k, i]) => `<a href="${h}" class="${k === tabActive ? 'active' : ''}"><span class="i">${i}</span>${t.split(' ')[0]}</a>`).join('')}</nav>`;
+  <nav class="tabbar">${NAV.filter((n) => !n[4]).map(([h, t, k, i, , short]) => `<a href="${h}" class="${k === tabActive ? 'active' : ''}"><span class="i">${i}</span><span class="t">${short || t.split(' ')[0]}</span></a>`).join('')}</nav>`;
 }
 
 // Bo'lim ichidagi almashtirgich: Bellashuv (1v1 ↔ testlar) va Arena (arenalar ↔ turnirlar)
