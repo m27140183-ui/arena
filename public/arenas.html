@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d14">
+  <title>Arenalar — EasyLearn</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="top"></div>
+  <main class="wrap">
+    <div id="sub"></div>
+    <div class="row between" style="margin-bottom:6px">
+      <div>
+        <div class="eyebrow">Belgilangan vaqtdagi musobaqa</div>
+        <h2 style="margin:4px 0 0">🏟 Arenalar</h2>
+      </div>
+      <a class="btn sm" href="/duel">⚔ Duellar</a>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Ko‘p raqib, ball to‘plash: tizim har safar sizga yangi raqib topadi. Vaqt tugaganda eng ko‘p ball to‘plagan — g‘olib.</p>
+
+    <div id="lists"><div class="muted" style="margin-top:20px">Yuklanmoqda…</div></div>
+
+    <div class="card" style="margin-top:24px">
+      <h3>Arena qanday o‘tadi?</h3>
+      <ol class="muted" style="margin:0;padding-left:20px;display:grid;gap:5px">
+        <li>Arenani tanlang va qo‘shiling.</li>
+        <li>Boshlanganda tizim sizga tasodifiy raqib topadi.</li>
+        <li>Ikkalangizga bir xil 5–6 ta savol. Ko‘proq to‘g‘ri javob — g‘alaba.</li>
+        <li>G‘alaba <b class="w">+2</b>, durang <b>+1</b>, ketma-ket 3 g‘alaba <b style="color:var(--gold2)">+1 bonus</b>.</li>
+        <li>Vaqt tugagach eng ko‘p ball to‘plagan g‘olib. Ballar teng bo‘lsa — Duel.</li>
+      </ol>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    $('#top').innerHTML = topbar('arenas');
+    $('#sub').innerHTML = sectionSwitch('arenas');
+    loadUser();
+
+    const card = (c) => `
+      <div class="card comp" style="margin:0">
+        <div class="row between"><span class="badge">📘 ${esc(c.subjectName)}</span>${statusBadge(c.status)}</div>
+        <h3>${esc(c.name)}</h3>
+        <div class="facts">
+          <div class="fact"><small>Boshlanish</small><b>${fmtTime(c.startAt)}</b><div class="faint small">${fmtDate(c.startAt)}</div></div>
+          <div class="fact"><small>Savollar</small><b>${c.questionsPerMatch}</b><div class="faint small">${c.secondsPerQuestion} s / savol</div></div>
+          <div class="fact"><small>Ishtirokchi</small><b>${c.participantsCount}</b><div class="faint small">tugash ${fmtTime(c.endAt)}</div></div>
+        </div>
+        <div class="muted small" data-cd="${c.status}" data-start="${c.startAt}" data-end="${c.endAt}"></div>
+        <div class="row">
+          ${c.status !== 'finished' ? `<a class="btn primary" href="/arena?c=${c.id}">${c.status === 'active' ? 'Qo‘shilish ⚔' : 'Ro‘yxatdan o‘tish'}</a>` : ''}
+          <a class="btn" href="/results?c=${c.id}">Natijalar</a>
+        </div>
+      </div>`;
+
+    async function load() {
+      try {
+        const list = await api('/api/competitions');
+        if (list[0]) syncClock(list[0].serverNow);
+        if (!list.length) {
+          $('#lists').innerHTML = '<div class="card muted" style="margin-top:20px">Hozircha arena yo‘q. Admin yaratganda shu yerda paydo bo‘ladi.</div>';
+          return;
+        }
+        const groups = [
+          ['active', '🔴 Davom etmoqda'],
+          ['upcoming', '⏳ Kutilmoqda'],
+          ['finished', '🏁 Yakunlangan'],
+        ];
+        $('#lists').innerHTML = groups.map(([st, title]) => {
+          let items = list.filter((c) => c.status === st);
+          if (st === 'finished') items = items.sort((a, b) => b.endAt.localeCompare(a.endAt)).slice(0, 10);
+          else items = items.sort((a, b) => a.startAt.localeCompare(b.startAt));
+          return items.length ? `<div class="section-title"><h3 style="margin:0">${title}</h3><span class="badge">${items.length}</span></div>
+            <div class="grid two">${items.map(card).join('')}</div>` : '';
+        }).join('');
+        tickCd();
+      } catch (e) {
+        $('#lists').innerHTML = `<div class="error" style="margin-top:20px">${esc(e.message)}</div>`;
+      }
+    }
+    function tickCd() {
+      $$('[data-cd]').forEach((el) => {
+        const t = serverTime();
+        if (el.dataset.cd === 'upcoming') el.textContent = '⏳ Boshlanishiga: ' + fmtDuration(Date.parse(el.dataset.start) - t);
+        else if (el.dataset.cd === 'active') el.textContent = '⏳ Tugashiga: ' + fmtDuration(Date.parse(el.dataset.end) - t);
+      });
+    }
+    load();
+    setInterval(tickCd, 1000);
+    setInterval(load, 15000);
+  </script>
+</body>
+</html>

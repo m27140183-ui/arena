@@ -96,7 +96,7 @@ h3 { font-size: 17px; }
     border-top: 1px solid var(--line);
   }
   .tabbar::-webkit-scrollbar { display: none; }
-  .tabbar a { flex: 1 0 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--faint); font-size: 10px; font-weight: 700; min-width: 0; padding: 0 2px; }
+  .tabbar a { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--faint); font-size: 10px; font-weight: 700; min-width: 48px; padding: 0 4px; white-space: nowrap; }
   .tabbar a { position: relative; transition: color .15s; }
   .tabbar a .i { font-size: 20px; line-height: 1; filter: grayscale(.8) opacity(.75); transition: filter .15s, transform .22s cubic-bezier(.3, 1.6, .5, 1); }
   .tabbar a:hover { text-decoration: none; }

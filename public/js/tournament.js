@@ -1,5 +1,6 @@
 // Turnir sahifasi: ro'yxat, ro'yxatdan o'tish, pley-off jadvali, o'z bellashuvi, admin boshqaruvi
 $('#top').innerHTML = topbar('tournament');
+$('#sub').innerHTML = sectionSwitch('tournament');
 const tid = new URLSearchParams(location.search).get('t');
 const STATE_LABEL = { registration: 'Ro‘yxatdan o‘tish', running: 'Davom etmoqda', finished: 'Yakunlangan' };
 const STATE_CLASS = { registration: 'upcoming', running: 'active', finished: 'finished' };

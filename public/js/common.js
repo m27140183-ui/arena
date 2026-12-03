@@ -182,17 +182,16 @@ const serverTime = () => Date.now() + clockOffset;
 const NAV = [
   ['/', 'Bosh sahifa', 'home', '🏠'],
   ['/challenge', 'Bellashuv', 'challenge', '⚔'], // 1v1 bellashuv va testlar bitta bo'limda
-  ['/#arenas', 'Arena', 'arena', '🏟'],
-  ['/tournament', 'Turnirlar', 'tournament', '🏆', true], // faqat kompyuter menyusida (mobil: Arena ichida)
+  ['/arenas', 'Arena', 'arena', '🏟'], // arenalar va turnirlar bitta bo'limda
   ['/games', 'O‘yinlar', 'games', '🎮'],
-  ['/users', 'A’zolar', 'users', '👥'],
+  ['/users', 'Foydalanuvchilar', 'users', '👥'],
   ['/rating', 'Reyting', 'rating', '📈', true],
   ['/profile', 'Profil', 'profile', '👤'],
 ];
 function topbar(active) {
-  if (active === 'results' || active === 'duel') active = 'arena';
+  if (active === 'results' || active === 'duel' || active === 'tournament' || active === 'arenas') active = 'arena';
   if (active === 'tests') active = 'challenge';
-  const tabActive = active === 'tournament' ? 'arena' : active;
+  const tabActive = active;
   setTimeout(() => { tgInit(active === 'home'); renderUserChip(); }, 0);
   return `<header class="topbar">
     <a class="brand" href="/"><span class="logo">E</span><span class="word">Easy<b>Learn</b></span></a>
@@ -204,9 +203,13 @@ function topbar(active) {
   <nav class="tabbar">${NAV.filter((n) => !n[4]).map(([h, t, k, i]) => `<a href="${h}" class="${k === tabActive ? 'active' : ''}"><span class="i">${i}</span>${t.split(' ')[0]}</a>`).join('')}</nav>`;
 }
 
-// Bellashuv bo'limi ichidagi almashtirgich: 1v1 bellashuv ↔ testlar
+// Bo'lim ichidagi almashtirgich: Bellashuv (1v1 ↔ testlar) va Arena (arenalar ↔ turnirlar)
+const SECTIONS = [
+  [['/challenge', '⚔', 'Bellashuv 1v1', 'challenge'], ['/tests', '📝', 'Testlar', 'tests']],
+  [['/arenas', '🏟', 'Arenalar', 'arenas'], ['/tournament', '🏆', 'Turnirlar', 'tournament']],
+];
 function sectionSwitch(active) {
-  const items = [['/challenge', '⚔', 'Bellashuv 1v1', 'challenge'], ['/tests', '📝', 'Testlar', 'tests']];
+  const items = SECTIONS.find((g) => g.some((x) => x[3] === active)) || SECTIONS[0];
   return `<nav class="subnav">${items.map(([h, i, t, k]) => `<a href="${h}" class="${k === active ? 'on' : ''}"><span>${i}</span>${t}</a>`).join('')}</nav>`;
 }
 
